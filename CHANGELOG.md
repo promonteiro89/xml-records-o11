@@ -2,9 +2,9 @@
 
 Releases of this repository, newest first. The `.xif` of each release is attached to its [GitHub release](https://github.com/promonteiro89/xml-records-o11/releases). KI numbers refer to [tests/KNOWN-ISSUES.md](tests/KNOWN-ISSUES.md).
 
-The Forge's 1.6.16 and 1.6.17 packages are earlier uploads with the same DLL, from before this repository. Release 1.6.18 here is newer than both, and the first one from this repository.
+The Forge's 1.6.16 and 1.6.17 packages are earlier uploads with the same DLL, from before this repository. Release 2.0.0 here is newer than both, and the first one from this repository.
 
-## 1.6.18 (2026-11-30)
+## 2.0.0 (2026-11-30)
 
 Dates and times are read in the formats XML providers actually send, and no longer depend on the server's regional settings.
 
@@ -17,7 +17,7 @@ Dates and times are read in the formats XML providers actually send, and no long
 - A custom date format with a literal `&` or `<` wrote invalid XML. The formatted text is now escaped (KI-16).
 - An unreadable date said only "String was not recognized as a valid DateTime." The message now lists the formats that were tried (KI-17).
 - The extension's project referenced NUnit and compiled two test files, and the `.xif` didn't contain NUnit's build files. Compiling it in Integration Studio failed with "This project references NuGet package(s) that are missing". The NUnit reference and the test files are now out of the build.
-- New descriptions for the extension, its actions and parameters, and the configuration structures and their attributes. Service Studio shows them. Each one says what the item does and its default value. The extension's description starts with its version.
+- New descriptions for the extension, its actions and parameters, and the configuration structures and their attributes. Service Studio shows them. Each one says what the item does and its default value.
 - XmlToRecordList's inputs `ShowXMLInLogs` and `IgnoreXMLDeclarationAndNS` are renamed `ShowXmlInLogs` and `IgnoreXmlDeclarationAndNS`, to match the other names that use `Xml`. The error message for XML that can't be parsed names `ShowXmlInLogs`.
 - Each action has its own icon, in the style of Service Studio's List actions, showing what it converts: XML to a list, a list to XML, a record to XML.
 

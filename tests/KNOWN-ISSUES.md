@@ -12,7 +12,7 @@ A registered check that passes where it should fail fails the run until the entr
 does a registered check that no longer runs. When a fix is released, the baseline DLL is replaced by the
 new release, its entries are removed from `KnownIssues.cs` and the issue gets its version below.
 
-The baseline is XML Records 1.6.17 as published on the Forge (`tests/lib/baseline`). The Forge's 1.6.16 and 1.6.17 packages are earlier uploads with the same DLL; this repository's 1.6.18 is newer than both. Line numbers
+The baseline is XML Records 1.6.17 as published on the Forge (`tests/lib/baseline`). The Forge's 1.6.16 and 1.6.17 packages are earlier uploads with the same DLL; this repository's 2.0.0 is newer than both. Line numbers
 refer to `XmlRecords/Source/NET/` unless another file is named; for the date issues the published code is
 the old `TypeMapper` (decompiled from the baseline DLL), which the source replaced.
 Severity: **High** loses or corrupts data, or does the wrong thing silently; **Medium** wrong result
@@ -53,7 +53,7 @@ listed because they surprise users.
 | With the platform defaults the output is re-formatted by the ExcludeIfNull clean-up: two-space indentation and Environment.NewLine; with ExcludeIfNull False it is tab-indented with CRLF. The XML declaration and the `<RecordList>` lines always end with Environment.NewLine. |
 | A Decimal keeps its scale (`1234.50`, default `0.0`), and TypeDecimalCulture also accepts that culture's thousands separators when reading. |
 
-## Fixed in 1.6.18 (not in the Forge 1.6.17 baseline)
+## Fixed in 2.0.0 (not in the Forge 1.6.17 baseline)
 
 The date/time converter (`XmlDateTimeConverter` in TypeMapper.cs) replaces the published code's
 date handling. Its checks are KNOWN on the published DLL and pass on the source.
