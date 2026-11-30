@@ -5,16 +5,17 @@ Tests for the three actions the extension exposes to OutSystems apps (`RecordToX
 does: records and record lists passed as `object`, and the `XmlConfig` / `DefaultConfig` records the
 actions take. The expected values are exact XML strings and exact values read back.
 
-## Two targets
+## Three targets
 
 | TARGET | Runs against |
 |---|---|
 | `baseline` (default) | `tests/lib/baseline/OutSystems.NssXmlRecords.dll`, the extension as published on the Forge (1.6.17), unchanged |
-| `source` | the extension built from `XmlRecords/Source/NET` (every `.cs` there, not `unittests/`) |
+| `source` | the extension built from the files listed in `XmlRecords/Source/NET/XmlRecords.csproj` |
+| `xif` | release check: the DLL extracted from `XmlRecords.xif` via `scripts/check-xif.py` (uses `source` expectations) |
 
 The checks state the specified behaviour. Where the published extension already behaves correctly the
 check simply passes, so the baseline run pins what OutSystems apps rely on today. Where it is wrong the
-check is registered as a known issue (below). Run both before and after any change to the source.
+check is registered as a known issue (below). Run `baseline` and `source` before and after any change to the source, and `xif` before releasing a rebuilt `.xif`.
 
 ## Running them
 
@@ -24,20 +25,22 @@ binaries, so they are not in this repository: open `XmlRecords.xif` in Integrati
 Update Source Code once, which puts them in `XmlRecords/Source/NET/Bin`, where the scripts look by
 default. `OS_PLATFORM_BIN` points them at another folder. See `tests/lib/README.md`.
 
-Windows, the runtime OutSystems 11 uses (Visual Studio or its Build Tools, .NET Framework 4.8 targeting pack):
+Windows, the runtime OutSystems 11 uses (Visual Studio or its Build Tools, .NET Framework 4.8 targeting pack, plus Python 3 for `-Target xif`):
 
     tests\run-tests.ps1                              # published DLL, every suite
-    tests\run-tests.ps1 -Target source               # built from the source
+    tests\run-tests.ps1 -Target source               # built from XmlRecords.csproj
+    tests\run-tests.ps1 -Target xif                  # DLL extracted from XmlRecords.xif
     tests\run-tests.ps1 -Target source DateTime      # suites whose name contains the text
 
-macOS or Linux with mono, Roslyn `csc` and the .NET Framework 4.8 reference assemblies (`brew install mono`):
+macOS or Linux with mono, Roslyn `csc`, the .NET Framework 4.8 reference assemblies (`brew install mono`), and Python 3:
 
     tests/run-tests.sh
     TARGET=source tests/run-tests.sh
+    TARGET=xif tests/run-tests.sh
     TARGET=source tests/run-tests.sh DateTime
 
 Exit code 0 means no unexpected result, 1 failures, 2 a build error. Both scripts accept `EXT_SRC`,
-`BASELINE_DLL`, `OS_PLATFORM_BIN` and `NET48_API` to point at other files. The test files are C# 5, so
+`BASELINE_DLL`, `XIF`, `OS_PLATFORM_BIN` and `NET48_API` to point at other files. The test files are C# 5, so
 they also compile under Windows PowerShell 5.1 `Add-Type`.
 
 Results don't depend on the machine: the test program sets the thread culture to en-US (CultureTests
