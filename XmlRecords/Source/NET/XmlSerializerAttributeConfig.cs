@@ -26,16 +26,21 @@ namespace OutSystems.NssXmlRecords
             _defaultConfig = defaultConfig;
             attributesConfig.Reset();
             attributesConfig.StartIteration();
-
-            while (!attributesConfig.Eof)
+            try
             {
-                _config.Add(
-                      attributesConfig.CurrentRec.ssSTAttributeXmlConfig.ssName,
-                      attributesConfig.CurrentRec.ssSTAttributeXmlConfig);
+                while (!attributesConfig.Eof)
+                {
+                    _config.Add(
+                          attributesConfig.CurrentRec.ssSTAttributeXmlConfig.ssName,
+                          attributesConfig.CurrentRec.ssSTAttributeXmlConfig);
 
-                attributesConfig.Advance();
+                    attributesConfig.Advance();
+                }
             }
-            attributesConfig.EndIteration();
+            finally
+            {
+                attributesConfig.EndIteration();
+            }
 
             this._namespace = namespaceXmlns;
             this._effectiveName = effectiveName;

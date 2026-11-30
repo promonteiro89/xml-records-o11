@@ -28,8 +28,8 @@ public static class KnownIssues
 
     // { issue id, status (Open or Fixed), suite, exact check name }
     private static readonly string[][] Entries = {
-        new[] { "KI-01", Open, "RecordListToXmlTests", "two records, platform defaults, no root node: no exception" },
-        new[] { "KI-01", Open, "RecordListToXmlTests", "two records, platform defaults, no root node: both records written" },
+        new[] { "KI-01", Fixed, "RecordListToXmlTests", "two records, platform defaults, no root node: no exception" },
+        new[] { "KI-01", Fixed, "RecordListToXmlTests", "two records, platform defaults, no root node: both records written" },
 
         new[] { "KI-02", Open, "RecordToXmlTests", "Binary Data is written as base64 (01 02 03 -> AQID)" },
         new[] { "KI-02", Open, "RecordToXmlTests", "empty Binary Data is written as an empty element" },
@@ -103,6 +103,24 @@ public static class KnownIssues
 
         new[] { "KI-17", Fixed, "DateTimeTests", "an unreadable date's message names the formats tried (default: yyyy-MM-dd)" },
         new[] { "KI-17", Fixed, "DateTimeTests", "an unreadable date's message names the configured format" },
+
+        new[] { "KI-19", Fixed, "Hotfix201Tests", "20,000 nested XML elements in Text do not overflow the process stack" },
+        new[] { "KI-20", Fixed, "Hotfix201Tests", "ExcludeIfNull keeps a nested record whose only value is an XML attribute" },
+        new[] { "KI-20", Fixed, "Hotfix201Tests", "ExcludeIfNull keeps an attribute-only nested record in a list" },
+        new[] { "KI-21", Fixed, "Hotfix201Tests", "Integer and Long Integer write with an invariant minus sign" },
+        new[] { "KI-21", Fixed, "Hotfix201Tests", "Integer and Long Integer read the earlier U+2212 minus sign" },
+        new[] { "KI-21", Fixed, "Hotfix201Tests", "ar-SA writes records with dates outside its calendar" },
+        new[] { "KI-22", Fixed, "Hotfix201Tests", "a null basic value is serialized as an empty string" },
+        new[] { "KI-23", Fixed, "Hotfix201Tests", "a RecordXmlConfig list is reusable after a failed iteration" },
+        new[] { "KI-23", Fixed, "Hotfix201Tests", "an AttributeXmlConfig list is reusable after a failed iteration" },
+        new[] { "KI-23", Fixed, "Hotfix201Tests", "a RecordList is reusable after RecordListToXml failed" },
+        new[] { "KI-24", Fixed, "Hotfix201Tests", "an XML attribute named like a nested record is ignored" },
+        new[] { "KI-24", Fixed, "Hotfix201Tests", "an XML attribute named like a nested record does not invent data" },
+        new[] { "KI-25", Fixed, "Hotfix201Tests", "RecordListToXml invalid input says serialize" },
+
+        new[] { "KI-26", Fixed, "XmlToRecordListTests", "prefixed elements with IgnoreXmlDeclarationAndNS: the prefix declaration is removed and the XML no longer loads" },
+        new[] { "KI-26", Fixed, "XmlToRecordListTests", "malformed XML, ShowXmlInLogs False: generic message without the XML" },
+        new[] { "KI-26", Fixed, "XmlToRecordListTests", "empty XML: ApplicationException" },
     };
 
     private static Dictionary<string, Entry> index;

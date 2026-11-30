@@ -32,6 +32,12 @@ namespace OutSystems.NssXmlRecords
         }
         public string TypeToString(object value)
         {
+            if (value == null)
+                return string.Empty;
+            if (value is int)
+                return ((int)value).ToString(CultureInfo.InvariantCulture);
+            if (value is long)
+                return ((long)value).ToString(CultureInfo.InvariantCulture);
             if (value is DateTime)
             {
                 return _dateTimeConverter.ToXml((DateTime)value);
@@ -54,7 +60,7 @@ namespace OutSystems.NssXmlRecords
             }
             else if (t == typeof(Int32))
             {
-                return Int32.Parse(value);
+                return Int32.Parse(AsciiMinus(value), NumberStyles.Integer, CultureInfo.InvariantCulture);
             }
             else if (t == typeof(Decimal))
             {
@@ -67,7 +73,7 @@ namespace OutSystems.NssXmlRecords
             }
             else if (t == typeof(Int64))
             {
-                return Int64.Parse(value);
+                return Int64.Parse(AsciiMinus(value), NumberStyles.Integer, CultureInfo.InvariantCulture);
             }
             else if (t == typeof(DateTime))
             {
@@ -77,6 +83,12 @@ namespace OutSystems.NssXmlRecords
             {
                 throw new NotSupportedException("Not able to deserialize type " + t.ToString());
             }
+        }
+
+        // XML written by an earlier version on a server whose culture has U+2212 as its negative sign
+        private static string AsciiMinus(string value)
+        {
+            return value.IndexOf('\u2212') < 0 ? value : value.Replace('\u2212', '-');
         }
 
         public IRecord GetEmptyRecord(RecordList rl)
@@ -102,14 +114,14 @@ namespace OutSystems.NssXmlRecords
 
                 // Try to fix the type names to what they would be without prefixes and suffixes ... but still very dependent of internals
                 recName = rec.GetType().Name;
-                if (recName.StartsWith("ST")) {
+                if (recName.StartsWith("ST", StringComparison.Ordinal)) {
                     recName = recName.LeftCut("ST".Length);
-                    if (recName.EndsWith("Structure")) {
+                    if (recName.EndsWith("Structure", StringComparison.Ordinal)) {
                         recName = recName.RightCut("Structure".Length);
                     }
-                } else if (recName.StartsWith("EN")) {
+                } else if (recName.StartsWith("EN", StringComparison.Ordinal)) {
                     recName = recName.LeftCut("EN".Length);
-                    if (recName.EndsWith("Entity")) {
+                    if (recName.EndsWith("Entity", StringComparison.Ordinal)) {
                         recName = recName.RightCut("Entity".Length);
                     }
                 }
@@ -275,13 +287,37 @@ namespace OutSystems.NssXmlRecords
             public string OutputFormat;
             public string Description;
 
+            // Splits at '|', except inside a quoted literal ('...' or "...") or after a backslash, where
+            // a .NET custom format takes the character as text (as 1.6.17 did for the whole setting).
+            private static List<string> SplitFormats(string configured)
+            {
+                List<string> parts = new List<string>();
+                StringBuilder current = new StringBuilder();
+                char quote = '\0';
+                for (int i = 0; i < configured.Length; i++)
+                {
+                    char c = configured[i];
+                    if (quote != '\0')
+                    {
+                        if (c == '\\' && i + 1 < configured.Length) current.Append(c).Append(configured[++i]);
+                        else { if (c == quote) quote = '\0'; current.Append(c); }
+                    }
+                    else if (c == '\'' || c == '"') { quote = c; current.Append(c); }
+                    else if (c == '\\' && i + 1 < configured.Length) { current.Append(c).Append(configured[++i]); }
+                    else if (c == '|') { parts.Add(current.ToString()); current.Length = 0; }
+                    else current.Append(c);
+                }
+                parts.Add(current.ToString());
+                return parts;
+            }
+
             // A configured value ('|' separated, entries trimmed, empty entries dropped) replaces the defaults;
             // its first entry is the output format and its entries are echoed literally in error messages.
             public static FormatList Create(string configured, string[] defaults, string defaultOutput, string defaultDescription)
             {
                 string[] formats = string.IsNullOrWhiteSpace(configured)
                     ? new string[0]
-                    : configured.Split('|').Select(f => f.Trim()).Where(f => f.Length > 0).ToArray();
+                    : SplitFormats(configured).Select(f => f.Trim()).Where(f => f.Length > 0).ToArray();
 
                 FormatList list = new FormatList();
                 if (formats.Length == 0)

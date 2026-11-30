@@ -284,6 +284,10 @@ public static class Program
 {
     public static int Main(string[] args)
     {
+        // Run this probe in its own process: XmlNode.InnerText can terminate a process with a
+        // StackOverflowException, which cannot be caught by the normal test harness.
+        if (args.Length == 1 && args[0] == "--deep-xml-probe") return Hotfix201Tests.DeepXmlProbe();
+
         // results must not depend on the machine: en-US culture here, TZ=Europe/Lisbon from the script
         Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
         Thread.CurrentThread.CurrentUICulture = new CultureInfo("en-US");

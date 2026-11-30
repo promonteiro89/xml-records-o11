@@ -82,7 +82,7 @@ namespace OutSystems.NssXmlRecords
 
             foreach (FieldInfo curField in attributes)
             {
-                if (!curField.FieldType.IsSerializable || !curField.Name.TrimStart('_').StartsWith("ss"))
+                if (!curField.FieldType.IsSerializable || !curField.Name.TrimStart('_').StartsWith("ss", StringComparison.Ordinal))
                     continue;
 
                 bool isRecordList = typeof(RecordList).IsAssignableFrom(curField.FieldType);
@@ -90,7 +90,7 @@ namespace OutSystems.NssXmlRecords
 
                 // Remove platform ss prefix
                 string attName = curField.Name.TrimStart('_');
-                if (attName.StartsWith("ss"))
+                if (attName.StartsWith("ss", StringComparison.Ordinal))
                     attName = attName.Substring(2);
 
                 string tagName = config.AttributeName(attName);
@@ -112,17 +112,22 @@ namespace OutSystems.NssXmlRecords
 
                     rl.Reset();
                     rl.StartIteration();
-
-                    if (!(rl.Current is IRecord)) {
-                        throw new NotImplementedException("Lists of basic types are not supported. Use lists of structures instead.");
-                    }
-
-                    while (!rl.Eof)
+                    try
                     {
-                        sb.Append(this.Serialize((IRecord)rl.Current, parentHierarchy + "/" + recName, false, null));
-                        rl.Advance();
+                        if (!(rl.Current is IRecord)) {
+                            throw new NotImplementedException("Lists of basic types are not supported. Use lists of structures instead.");
+                        }
+
+                        while (!rl.Eof)
+                        {
+                            sb.Append(this.Serialize((IRecord)rl.Current, parentHierarchy + "/" + recName, false, null));
+                            rl.Advance();
+                        }
                     }
-                    rl.EndIteration();
+                    finally
+                    {
+                        rl.EndIteration();
+                    }
 
                     if (rlMode == ERecordListMode.Child)
                     {
@@ -146,11 +151,14 @@ namespace OutSystems.NssXmlRecords
                 else
                 {
                     object val = curField.GetValue(structValue);
-                    string attValue = val == null ? string.Empty : val.ToString();
                     string attMappedValue = _config.TypeMapper.TypeToString(val);
+                    string attValue;
+                    try { attValue = val == null ? string.Empty : val.ToString(); }
+                    // a date outside the calendar of the thread culture (ar-SA: Um Al Qura, 1900-04-30 to 2077-11-16)
+                    catch (ArgumentOutOfRangeException) { attValue = attMappedValue; }
 
                     if (curField.FieldType.Name == "Boolean")
-                        val = val.ToString().ToLower();
+                        val = val.ToString().ToLowerInvariant();
 
                     // Exclude null?
                     if (attValue.ToString() == config.NullValue(attName) || attMappedValue == config.NullValue(attName))
@@ -159,26 +167,26 @@ namespace OutSystems.NssXmlRecords
 
 
                     if (!string.IsNullOrEmpty(config.ContentPrefix)
-                       && tagName.StartsWith(config.ContentPrefix))
+                       && tagName.StartsWith(config.ContentPrefix, StringComparison.Ordinal))
                     {
                         sb.Append(TAB + _config.TypeMapper.TypeToString(val) + NewLine);
                     }
                     else if (!string.IsNullOrEmpty(config.AttributePrefix)
-                       && tagName.StartsWith(config.AttributePrefix))
+                       && tagName.StartsWith(config.AttributePrefix, StringComparison.Ordinal))
                     {
                         //remove attribute prefix
                         tagName = tagName.Substring(config.AttributePrefix.Length);
 
                         StringBuilder sbAtt = sb;
                         string curXml = sb.ToString();
-                        int parentTagEnd = curXml.IndexOf(">");
-                        int namespaceEnd = curXml.IndexOf(" xmlns=\"");
+                        int parentTagEnd = curXml.IndexOf(">", StringComparison.Ordinal);
+                        int namespaceEnd = curXml.IndexOf(" xmlns=\"", StringComparison.Ordinal);
                         if (excludeRecordDefinition)
                         {
                             sbAtt = parentSB;
                             curXml = parentSB.ToString();
-                            parentTagEnd = curXml.LastIndexOf(">");
-                            namespaceEnd = curXml.IndexOf(" xmlns=\"", curXml.LastIndexOf("<"));
+                            parentTagEnd = curXml.LastIndexOf(">", StringComparison.Ordinal);
+                            namespaceEnd = curXml.IndexOf(" xmlns=\"", curXml.LastIndexOf("<", StringComparison.Ordinal), StringComparison.Ordinal);
                         }
                         if (namespaceEnd > 0) parentTagEnd = namespaceEnd;
                         sbAtt.Insert(parentTagEnd, " " + tagName + "=\"" + _config.TypeMapper.TypeToString(val) + "\"");

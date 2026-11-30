@@ -23,24 +23,30 @@ namespace OutSystems.NssXmlRecords
 
             ssXmlConfig.Reset();
             ssXmlConfig.StartIteration();
-            while (!ssXmlConfig.Eof)
+            try
             {
+                while (!ssXmlConfig.Eof)
+                {
 
-                
-                STRecordXmlConfigStructure structRecConf = ssXmlConfig.CurrentRec.ssSTRecordXmlConfig;
-                RLAttributeXmlConfigRecordList attributesConfig = structRecConf.ssAttributesConfig;
 
-                _config.Add(
-                   structRecConf.ssRecordName,
-                   new XmlSerializerAttributeConfig(
-                       structRecConf.ssAttributesConfig, 
-                       _defaultConfig, 
-                       structRecConf.ssNamespace,
-                       structRecConf.ssEffectiveName));
+                    STRecordXmlConfigStructure structRecConf = ssXmlConfig.CurrentRec.ssSTRecordXmlConfig;
+                    RLAttributeXmlConfigRecordList attributesConfig = structRecConf.ssAttributesConfig;
 
-                ssXmlConfig.Advance();
+                    _config.Add(
+                       structRecConf.ssRecordName,
+                       new XmlSerializerAttributeConfig(
+                           structRecConf.ssAttributesConfig, 
+                           _defaultConfig, 
+                           structRecConf.ssNamespace,
+                           structRecConf.ssEffectiveName));
+
+                    ssXmlConfig.Advance();
+                }
             }
-            ssXmlConfig.EndIteration();
+            finally
+            {
+                ssXmlConfig.EndIteration();
+            }
 
         }
 
