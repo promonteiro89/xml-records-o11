@@ -17,7 +17,8 @@ using System.Runtime.InteropServices;
 [assembly: CLSCompliantAttribute(false)]
 
 [assembly: AssemblyVersion("11.16.0.35766")]
-[assembly: AssemblyFileVersion("11.16.0.35766")]
+[assembly: AssemblyFileVersion("2.0.1.0")]
+[assembly: AssemblyInformationalVersion("2.0.1")]
 
 [assembly: NeutralResourcesLanguage("")]
 
