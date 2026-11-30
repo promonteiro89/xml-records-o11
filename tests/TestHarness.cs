@@ -42,7 +42,7 @@ public static class TestLog
     public static void Check(string name, bool cond, string detail)
     {
         KnownIssues.Entry issue = KnownIssues.Lookup(Suite, name);
-        bool expectFailure = issue != null && (!issue.FixedInSource || (Target != "source" && !issue.PassesOnBaseline));
+        bool expectFailure = issue != null && !(issue.FixedInSource && Target == "source");
         if (issue == null || !expectFailure)
         {
             string tag = issue == null ? "" : " (" + issue.Id + " fixed in source)";

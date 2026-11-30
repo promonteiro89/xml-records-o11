@@ -6,7 +6,6 @@
 //   Open   the defect is in the published DLL and in the source: KNOWN on both targets.
 //   Fixed  the source fixes it, the baseline DLL doesn't: KNOWN on TARGET=baseline, must PASS on TARGET=source
 //          (a failure there is a regression).
-//   Restored a 2.0.0-only regression to the baseline's already-correct behaviour: PASS on both targets.
 // A registered check that passes where it is expected to fail fails the run (stale entry), and so does
 // a registered check that no longer runs (renamed or removed).
 //
@@ -22,15 +21,12 @@ public static class KnownIssues
     {
         public string Id;
         public bool FixedInSource;
-        public bool PassesOnBaseline;
     }
 
     private const string Open = "open";
     private const string Fixed = "fixed";
-    // A 2.0.0-only regression restored to 1.6.17 behaviour. Its checks pass on both targets.
-    private const string Restored = "restored";
 
-    // { issue id, status (Open, Fixed or Restored), suite, exact check name }
+    // { issue id, status (Open or Fixed), suite, exact check name }
     private static readonly string[][] Entries = {
         new[] { "KI-01", Fixed, "RecordListToXmlTests", "two records, platform defaults, no root node: no exception" },
         new[] { "KI-01", Fixed, "RecordListToXmlTests", "two records, platform defaults, no root node: both records written" },
@@ -108,9 +104,6 @@ public static class KnownIssues
         new[] { "KI-17", Fixed, "DateTimeTests", "an unreadable date's message names the formats tried (default: yyyy-MM-dd)" },
         new[] { "KI-17", Fixed, "DateTimeTests", "an unreadable date's message names the configured format" },
 
-        new[] { "KI-18", Restored, "Hotfix201Tests", "quoted pipes in a configured date format write" },
-        new[] { "KI-18", Restored, "Hotfix201Tests", "quoted pipes in a configured date format read" },
-        new[] { "KI-18", Restored, "Hotfix201Tests", "escaped pipes in a configured date format are not separators" },
         new[] { "KI-19", Fixed, "Hotfix201Tests", "20,000 nested XML elements in Text do not overflow the process stack" },
         new[] { "KI-20", Fixed, "Hotfix201Tests", "ExcludeIfNull keeps a nested record whose only value is an XML attribute" },
         new[] { "KI-20", Fixed, "Hotfix201Tests", "ExcludeIfNull keeps an attribute-only nested record in a list" },
@@ -119,10 +112,11 @@ public static class KnownIssues
         new[] { "KI-21", Fixed, "Hotfix201Tests", "ar-SA writes records with dates outside its calendar" },
         new[] { "KI-22", Fixed, "Hotfix201Tests", "a null basic value is serialized as an empty string" },
         new[] { "KI-23", Fixed, "Hotfix201Tests", "a RecordXmlConfig list is reusable after a failed iteration" },
-        new[] { "KI-23", Restored, "Hotfix201Tests", "an AttributeXmlConfig list is reusable after a failed iteration" },
+        new[] { "KI-23", Fixed, "Hotfix201Tests", "an AttributeXmlConfig list is reusable after a failed iteration" },
+        new[] { "KI-23", Fixed, "Hotfix201Tests", "a RecordList is reusable after RecordListToXml failed" },
         new[] { "KI-24", Fixed, "Hotfix201Tests", "an XML attribute named like a nested record is ignored" },
         new[] { "KI-24", Fixed, "Hotfix201Tests", "an XML attribute named like a nested record does not invent data" },
-        new[] { "KI-25", Restored, "Hotfix201Tests", "RecordListToXml invalid input says serialize" },
+        new[] { "KI-25", Fixed, "Hotfix201Tests", "RecordListToXml invalid input says serialize" },
 
         new[] { "KI-26", Fixed, "XmlToRecordListTests", "prefixed elements with IgnoreXmlDeclarationAndNS: the prefix declaration is removed and the XML no longer loads" },
         new[] { "KI-26", Fixed, "XmlToRecordListTests", "malformed XML, ShowXmlInLogs False: generic message without the XML" },
@@ -142,9 +136,9 @@ public static class KnownIssues
             index = new Dictionary<string, Entry>();
             foreach (string[] e in Entries)
             {
-                if (e[1] != Open && e[1] != Fixed && e[1] != Restored) throw new InvalidOperationException("KnownIssues: bad status '" + e[1] + "' for " + e[0]);
+                if (e[1] != Open && e[1] != Fixed) throw new InvalidOperationException("KnownIssues: bad status '" + e[1] + "' for " + e[0]);
                 if (index.ContainsKey(Key(e[2], e[3]))) throw new InvalidOperationException("KnownIssues: check registered twice: " + e[2] + ": " + e[3]);
-                index[Key(e[2], e[3])] = new Entry { Id = e[0], FixedInSource = e[1] == Fixed || e[1] == Restored, PassesOnBaseline = e[1] == Restored };
+                index[Key(e[2], e[3])] = new Entry { Id = e[0], FixedInSource = e[1] == Fixed };
             }
         }
         Entry entry;
