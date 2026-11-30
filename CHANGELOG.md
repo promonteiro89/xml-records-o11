@@ -19,7 +19,7 @@ Dates and times are read in the formats XML providers actually send, and no long
 - The extension's project referenced NUnit and compiled two test files, and the `.xif` didn't contain NUnit's build files. Compiling it in Integration Studio failed with "This project references NuGet package(s) that are missing". The NUnit reference and the test files are now out of the build.
 - New descriptions for the extension, its actions and parameters, and the configuration structures and their attributes. Service Studio shows them. Each one says what the item does and its default value. The extension's description starts with its version.
 - XmlToRecordList's inputs `ShowXMLInLogs` and `IgnoreXMLDeclarationAndNS` are renamed `ShowXmlInLogs` and `IgnoreXmlDeclarationAndNS`, to match the other names that use `Xml`. The error message for XML that can't be parsed names `ShowXmlInLogs`.
-- The three actions have a new icon: the app icon's symbol cut out of an orange circle, in the style of Service Studio's server actions.
+- Each action has its own icon, in the style of Service Studio's List actions, showing what it converts: XML to a list, a list to XML, a record to XML.
 
 Behaviour changes: check these before upgrading.
 
