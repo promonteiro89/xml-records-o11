@@ -696,7 +696,15 @@ def check_dll(resources, dll_strings, compare_dll_bytes=None, compare_dll_label=
         if s.encode("utf-16-le") not in dll_bytes:
             failures.append(f"embedded DLL does not contain UTF-16LE user string {s!r}")
 
-    if compare_dll_bytes is not None:
+    if compare_dll_bytes is not None and compare_dll_bytes == dll_bytes:
+        # Two separate builds never produce identical bytes (MVID, timestamps), so an identical file
+        # means the reference is the embedded DLL itself (e.g. extracted by TARGET=xif into the same
+        # path the source build uses), and comparing it would prove nothing.
+        failures.append(
+            f"--compare-dll {compare_dll_label or 'reference DLL'} is byte-identical to the embedded DLL: "
+            "pass a DLL compiled from the repository sources, not one extracted from the .xif"
+        )
+    elif compare_dll_bytes is not None:
         label = compare_dll_label or "reference DLL"
         ref_meta = parse_cli_metadata(compare_dll_bytes)
         if xif_meta is None or not xif_meta["has_tables"]:

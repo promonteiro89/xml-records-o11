@@ -81,7 +81,7 @@ if cmp -s "$HERE/.build/diff-base/out.txt" "$HERE/.build/diff-new/out.txt"; then
   echo "Differential check: $TOTAL calls, 0 differences"
   exit 0
 fi
-DIFFS=$(diff "$HERE/.build/diff-base/out.txt" "$HERE/.build/diff-new/out.txt" | grep -c '^<' || true)
+DIFFS=$(diff -a "$HERE/.build/diff-base/out.txt" "$HERE/.build/diff-new/out.txt" | grep -c '^<' || true)
 echo "Differential check: $TOTAL calls, $DIFFS DIFFERENT (first ones below; full outputs in $HERE/.build/diff-base/out.txt and diff-new/out.txt)"
-diff "$HERE/.build/diff-base/out.txt" "$HERE/.build/diff-new/out.txt" | head -20 | cut -c1-600
+diff -a "$HERE/.build/diff-base/out.txt" "$HERE/.build/diff-new/out.txt" | head -20 | cut -c1-600
 exit 1
