@@ -37,7 +37,7 @@ namespace OutSystems.NssXmlRecords
             
             RecordList recordList = ssRecordList as RecordList;
             if (recordList == null)
-                throw new ApplicationException("Parameter 'RecordList' must be a valid RecordList of Records of the type that you want to deserialize.");
+                throw new ApplicationException("Parameter 'RecordList' must be a valid RecordList of Records of the type that you want to serialize.");
 
             if (recordList.Empty)
                 throw new ApplicationException("RecordList has no records.");
@@ -50,16 +50,38 @@ namespace OutSystems.NssXmlRecords
                 serializer.IdentLevel++;
             }
 
+            // Without a root node the records are side by side, which is not one XML document: the
+            // clean-up then runs on each record (KI-01).
+            bool cleanEachRecord = ssDefaultConfig.ssSTDefaultXmlConfig.ssExcludeIfNull && !ssAddRootNode;
+
             recordList.Reset();
             recordList.StartIteration();
-
-            while (!recordList.Eof)
+            try
             {
-                sb.Append(serializer.Serialize(recordList.Current as IRecord));
+                while (!recordList.Eof)
+                {
+                    string recordXml = serializer.Serialize(recordList.Current as IRecord);
+                    if (cleanEachRecord)
+                    {
+                        recordXml = ClearXmlEmptyElements(recordXml);
+                        if (recordXml.Length > 0)
+                        {
+                            if (sb.Length > 0) sb.Append(Environment.NewLine);
+                            sb.Append(recordXml);
+                        }
+                    }
+                    else
+                    {
+                        sb.Append(recordXml);
+                    }
 
-                recordList.Advance();
+                    recordList.Advance();
+                }
             }
-            recordList.EndIteration();
+            finally
+            {
+                recordList.EndIteration();
+            }
 
             if (ssAddRootNode)
             {
@@ -69,7 +91,7 @@ namespace OutSystems.NssXmlRecords
             ssXml = sb.ToString();
 
             //Remove all Empty Elements
-            if (ssDefaultConfig.ssSTDefaultXmlConfig.ssExcludeIfNull)
+            if (ssDefaultConfig.ssSTDefaultXmlConfig.ssExcludeIfNull && !cleanEachRecord)
             {
                 string xmlOutput;
                 xmlOutput = ClearXmlEmptyElements(ssXml);
@@ -132,7 +154,7 @@ namespace OutSystems.NssXmlRecords
                 doc = new XmlDocument();
                 if (ssIgnoreXmlDeclarationAndNS)
                 {
-                    int declarationEnd = ssXml.IndexOf("?>");
+                    int declarationEnd = ssXml.IndexOf("?>", StringComparison.Ordinal);
                     if (declarationEnd > 0)
                     {
                         ssXml = ssXml.Substring(declarationEnd + 2);
@@ -198,7 +220,9 @@ namespace OutSystems.NssXmlRecords
             var document = XDocument.Parse(xml);
             document
                     .Descendants()
-                    .Where(e => ( e.IsEmpty || IsNullOrWhiteSpace(e.Value) ) && e.Attributes().Count() == 0)
+                    // an element whose descendants hold values in XML attributes is not empty
+                    .Where(e => ( e.IsEmpty || IsNullOrWhiteSpace(e.Value) ) && e.Attributes().Count() == 0
+                                && !e.Descendants().Any(d => d.Attributes().Any(a => !a.IsNamespaceDeclaration)))
                     .Remove();
 
             xml = document.ToString();

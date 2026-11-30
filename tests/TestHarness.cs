@@ -42,7 +42,7 @@ public static class TestLog
     public static void Check(string name, bool cond, string detail)
     {
         KnownIssues.Entry issue = KnownIssues.Lookup(Suite, name);
-        bool expectFailure = issue != null && !(issue.FixedInSource && Target == "source");
+        bool expectFailure = issue != null && (!issue.FixedInSource || (Target != "source" && !issue.PassesOnBaseline));
         if (issue == null || !expectFailure)
         {
             string tag = issue == null ? "" : " (" + issue.Id + " fixed in source)";
@@ -284,6 +284,10 @@ public static class Program
 {
     public static int Main(string[] args)
     {
+        // Run this probe in its own process: XmlNode.InnerText can terminate a process with a
+        // StackOverflowException, which cannot be caught by the normal test harness.
+        if (args.Length == 1 && args[0] == "--deep-xml-probe") return Hotfix201Tests.DeepXmlProbe();
+
         // results must not depend on the machine: en-US culture here, TZ=Europe/Lisbon from the script
         Thread.CurrentThread.CurrentCulture = new CultureInfo("en-US");
         Thread.CurrentThread.CurrentUICulture = new CultureInfo("en-US");

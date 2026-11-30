@@ -50,6 +50,38 @@ namespace OutSystems.NssXmlRecords
 
         }
 
+        // The text of an element, as XmlNode.InnerText gives it. InnerText calls itself once per nesting
+        // level, so an element nested some thousands of levels deep overflows the stack of the request
+        // thread, which ends the process. This walks the same nodes without recursion.
+        private static string TextOf(XmlNode node)
+        {
+            XmlNode first = node.FirstChild;
+            if (first == null || node.NodeType != XmlNodeType.Element)
+                return node.InnerText;
+            if (first.NextSibling == null && first.FirstChild == null)
+                return first.NodeType == XmlNodeType.Element ? string.Empty : node.InnerText;
+
+            System.Text.StringBuilder text = new System.Text.StringBuilder();
+            XmlNode current = first;
+            while (true)
+            {
+                if (current.FirstChild != null)
+                {
+                    current = current.FirstChild;
+                    continue;
+                }
+                XmlNodeType type = current.NodeType;
+                if (type == XmlNodeType.Text || type == XmlNodeType.CDATA || type == XmlNodeType.Whitespace || type == XmlNodeType.SignificantWhitespace)
+                    text.Append(current.Value);
+                while (current != node && current.NextSibling == null)
+                    current = current.ParentNode;
+                if (current == node)
+                    break;
+                current = current.NextSibling;
+            }
+            return text.ToString();
+        }
+
         internal void LoadRecord(IRecord rec, XmlNode node, string parentHierarchy)
         {
 
@@ -62,7 +94,7 @@ namespace OutSystems.NssXmlRecords
 
             foreach (FieldInfo curField in attributes)
             {
-                if (!curField.FieldType.IsSerializable || !curField.Name.TrimStart('_').StartsWith("ss"))
+                if (!curField.FieldType.IsSerializable || !curField.Name.TrimStart('_').StartsWith("ss", StringComparison.Ordinal))
                     continue;
 
                 bool isRecordList = typeof(RecordList).IsAssignableFrom(curField.FieldType);
@@ -70,7 +102,7 @@ namespace OutSystems.NssXmlRecords
 
                 // Remove platform ss prefix
                 string attName = curField.Name.TrimStart('_');
-                if (attName.StartsWith("ss"))
+                if (attName.StartsWith("ss", StringComparison.Ordinal))
                     attName = attName.Substring(2);
 
                 string tagName = config.AttributeName(attName);
@@ -78,13 +110,13 @@ namespace OutSystems.NssXmlRecords
                 XmlNode elem;
                 bool useContent = false;
 
-                if (!string.IsNullOrEmpty(config.ContentPrefix) && tagName.StartsWith(config.ContentPrefix))
+                if (!string.IsNullOrEmpty(config.ContentPrefix) && tagName.StartsWith(config.ContentPrefix, StringComparison.Ordinal))
                 {
                     elem = node != null ? node.SelectSingleNode("./text()") : node;
                     if (elem != null && elem.Value != null && elem.Value.Trim().Length > 0)
                         useContent = true;
                 } 
-                else if (!string.IsNullOrEmpty(config.AttributePrefix) && tagName.StartsWith(config.AttributePrefix))
+                else if (!string.IsNullOrEmpty(config.AttributePrefix) && tagName.StartsWith(config.AttributePrefix, StringComparison.Ordinal))
                 {
                     //remove attribute prefix
                     tagName = tagName.Substring(config.AttributePrefix.Length);
@@ -104,7 +136,8 @@ namespace OutSystems.NssXmlRecords
                     //a child but for the value of the element itself, this condition allow us to do this
                     elem = node;
 
-                    if (node.Attributes[tagName] != null && !string.IsNullOrEmpty(node.Attributes[tagName].InnerXml))
+                    // an XML attribute is the value of a basic attribute only, never a record or a list
+                    if (!isRecord && !isRecordList && node.Attributes[tagName] != null && !string.IsNullOrEmpty(node.Attributes[tagName].InnerXml))
                     {
                         elem = node.Attributes[tagName];
                     }
@@ -171,7 +204,7 @@ namespace OutSystems.NssXmlRecords
                 else
                 {
                     object val = null;
-                    string textVal = useContent ? elem.Value.Trim() : elem.InnerText;
+                    string textVal = useContent ? elem.Value.Trim() : TextOf(elem);
                     try {
                         val = _config.TypeMapper.StringToType(textVal, curField.FieldType) ;
                     } catch (Exception ex) {

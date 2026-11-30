@@ -23,6 +23,8 @@ namespace OutSystems.NssXmlRecords
 
             ssXmlConfig.Reset();
             ssXmlConfig.StartIteration();
+            try
+            {
             while (!ssXmlConfig.Eof)
             {
 
@@ -40,7 +42,11 @@ namespace OutSystems.NssXmlRecords
 
                 ssXmlConfig.Advance();
             }
-            ssXmlConfig.EndIteration();
+            }
+            finally
+            {
+                ssXmlConfig.EndIteration();
+            }
 
         }
 

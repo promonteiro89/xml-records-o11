@@ -26,7 +26,8 @@ namespace OutSystems.NssXmlRecords
             _defaultConfig = defaultConfig;
             attributesConfig.Reset();
             attributesConfig.StartIteration();
-
+            try
+            {
             while (!attributesConfig.Eof)
             {
                 _config.Add(
@@ -35,7 +36,11 @@ namespace OutSystems.NssXmlRecords
 
                 attributesConfig.Advance();
             }
-            attributesConfig.EndIteration();
+            }
+            finally
+            {
+                attributesConfig.EndIteration();
+            }
 
             this._namespace = namespaceXmlns;
             this._effectiveName = effectiveName;
