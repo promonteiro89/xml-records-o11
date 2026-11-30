@@ -149,6 +149,14 @@ public static class XmlToRecordListTests
         TestLog.Throws("prefixed elements with IgnoreXmlDeclarationAndNS: the prefix declaration is removed and the XML no longer loads",
             XR.Throws(delegate { Read("<p:Test xmlns:p=\"urn:x\"><p:Attribute1>a</p:Attribute1></p:Test>", true, "", true, false, false); }),
             typeof(ApplicationException), "Unable to load xml document - set the ShowXmlInLogs input to True for more details");
+        // A prefixed namespace is read by naming the elements with their prefix in XmlConfig.
+        RLRecordXmlConfigRecordList prefixed = XR.Config(XR.Record("Test", "p:Test", null, XR.Attr("Attribute1", "p:Attribute1")));
+        TestLog.Eq("prefixed elements read with EffectiveName p:Test and AttributeName p:Attribute1, IgnoreXmlDeclarationAndNS False", "1:{a,,,}",
+            TD.Show(ReadWith("<p:Test xmlns:p=\"urn:x\"><p:Attribute1>a</p:Attribute1></p:Test>", prefixed, "", XR.Defaults())));
+        RLRecordXmlConfigRecordList prefixedOut = XR.Config(XR.Record("Test", "p:Test", null, XR.Attr("Attribute1", "p:Attribute1"), XR.Attr("Attribute2", "Attr_xmlns:p")));
+        TestLog.Eq("prefixed elements written: the prefix in EffectiveName and AttributeName, xmlns:p from an attribute renamed Attr_xmlns:p",
+            XR.Lines("<p:Test xmlns:p=\"urn:x\">", "  <p:Attribute1>a</p:Attribute1>", "</p:Test>"),
+            XR.ToXml(TD.Test("a", "urn:x", "", ""), prefixedOut, XR.Defaults()));
 
         TestLog.Throws("a comment before the record with BypassComments False is taken as a record",
             XR.Throws(delegate { Read("<!-- c -->" + one, false, "", true, false, false); }),
