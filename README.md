@@ -7,7 +7,7 @@ An Integration Studio extension (.NET Framework 4.8) that converts OutSystems 11
 
 The extension is published on the OutSystems Forge as [**XML Records**](https://www.outsystems.com/forge/component-overview/153/xml-records-o11). This repository is where changes are made and tested before a release.
 
-**Version numbers:** the Forge's 1.6.16 and 1.6.17 packages are earlier uploads that contain the same DLL, from before this repository. The first release from this repository is 1.6.18, the same number on GitHub and on the Forge. It holds the fixes listed in the [changelog](CHANGELOG.md).
+**Version numbers:** the Forge's 1.6.16 and 1.6.17 packages are earlier uploads that contain the same DLL, from before this repository. The first release from this repository is 2.0.0, the same number on GitHub and on the Forge. It holds the fixes listed in the [changelog](CHANGELOG.md).
 
 ## Table of Contents
 
@@ -83,7 +83,7 @@ The serializer walks the record by reflection. It reads the `ss`-prefixed fields
 
 ## Dates and times
 
-From 1.6.18 on, every date conversion uses the invariant culture, so the server's regional settings never change the result.
+From 2.0.0 on, every date conversion uses the invariant culture, so the server's regional settings never change the result.
 
 | Setting | Written as (default) | Read (default) |
 |---|---|---|
