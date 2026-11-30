@@ -85,7 +85,7 @@ RecordMode and RecordListMode take `C` (Child) or `S` (Sequence), in `AttributeX
 
 ## Dates and times
 
-From 2.0.0 on, every date conversion uses the invariant culture, so the server's regional settings never change the result.
+From 2.0.0 on, every date is written and read in the invariant culture, so the server's regional settings don't change the text. Up to 2.0.0, a server whose calendar covers only some years, such as ar-SA, could still throw on write (fixed in 2.0.1).
 
 | Setting | Written as (default) | Read (default) |
 |---|---|---|

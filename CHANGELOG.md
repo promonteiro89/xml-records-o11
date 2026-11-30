@@ -10,7 +10,7 @@ A hotfix for the package and for calls that threw, crashed or lost data.
 
 - The released 2.0.0 package contained a DLL built before the last source change. Its error message for XML that can't be parsed still named `ShowXMLInLogs`. The package is now rebuilt from the tagged source.
 - Every package so far, 2.0.0 included, deployed `nunit.framework.dll` and `OutSystems.NssCsv.dll` with every module that used the extension. The package now deploys only the extension's DLL.
-- The DLL's file version is now the release number, 2.0.1. It was 11.16.0.35766, the platform's version, in every earlier package.
+- The DLL in the package now has the release number, 2.0.1, as its file version. It was 11.16.0.35766, the platform's version, in every earlier package. Publishing the extension from Integration Studio rebuilds the DLL with the platform's version.
 - A date format with a quoted `|`, such as `dd'|'MM'|'yyyy`, threw an error. It worked in 1.6.17 and works again. A `|` inside quotes or after `\` is part of the format and doesn't separate two formats (KI-18).
 - `XmlToRecordList` could end the server process with a stack overflow, which can't be caught, on XML nested some thousands of levels deep inside one value. Every app in that process stopped. Such XML is now read without a crash (KI-19).
 - With DefaultConfig's ExcludeIfNull True (the default), `RecordToXml` and `RecordListToXml` deleted records and lists whose values were only in XML attributes. The whole result could be empty text, for example a list of such records with AddRootNode True. They are now kept (KI-20).
