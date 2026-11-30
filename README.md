@@ -38,8 +38,7 @@ XmlRecords/Source/NET/
 ├── XmlSerializerAttributeConfig.cs # Looks up the AttributeXmlConfig of each attribute
 ├── TypeMapper.cs                   # Converts values to text and back (numbers, booleans, dates)
 ├── AssemblyInfo.cs
-├── Structures.cs / Records.cs / RecordLists.cs / Entities.cs   # Generated OutSystems data types
-└── Test.cs, unittests/             # Old tests kept in the .xif; not compiled
+└── Structures.cs / Records.cs / RecordLists.cs / Entities.cs   # Generated OutSystems data types
 tests/                              # The regression suite and its known-issues register
 ```
 
@@ -115,17 +114,19 @@ Integration Studio unpacks the `.xif` again every time it opens it, overwriting 
 
 ## Testing
 
-The suite in `tests/` calls the three actions the way the platform does and checks the exact XML and values. It runs against two targets:
+The suite in `tests/` calls the three actions the way the platform does and checks the exact XML and values. It runs against three targets:
 
 | Target | Runs against |
 |---|---|
 | `baseline` (default) | `tests/lib/baseline/OutSystems.NssXmlRecords.dll`, the extension as published on the Forge (1.6.17), unchanged |
-| `source` | the extension compiled from `XmlRecords/Source/NET` |
+| `source` | the extension compiled from the files listed in `XmlRecords/Source/NET/XmlRecords.csproj` |
+| `xif` | release check: the DLL extracted from `XmlRecords.xif` |
 
 ```
 tests/run-tests.sh                    # macOS / Linux, published DLL
 TARGET=source tests/run-tests.sh      # compiled from the source
-tests\run-tests.ps1 -Target source    # Windows
+TARGET=xif tests/run-tests.sh         # DLL inside XmlRecords.xif
+tests\run-tests.ps1 -Target source    # Windows (also supports -Target xif)
 ```
 
 The tests need OutSystems' platform assemblies, which are not redistributed here. Open `XmlRecords.xif` in Integration Studio and run Update Source Code (Extension menu) if `OutSystems.HubEdition.RuntimePlatform.dll` is not in `XmlRecords/Source/NET/Bin`. The scripts take the assemblies from there. Details are in [tests/README.md](tests/README.md).
