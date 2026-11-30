@@ -57,8 +57,8 @@ elif [ "$TARGET" = xif ]; then
 else
   # the extension: compile the exact <Compile Include="..."> list from XmlRecords.csproj
   CSPROJ="$EXT_SRC/XmlRecords.csproj"
-  if [ -f "$CSPROJ" ]; then
-    python3 - "$EXT_SRC" "$CSPROJ" "$OUT/ext-files.rsp" <<'PY' || { echo "failed to read $CSPROJ"; exit 2; }
+  [ -f "$CSPROJ" ] || { echo "missing $CSPROJ"; exit 2; }
+  python3 - "$EXT_SRC" "$CSPROJ" "$OUT/ext-files.rsp" <<'PY' || { echo "failed to read $CSPROJ"; exit 2; }
 import os, sys, xml.etree.ElementTree as ET
 src, csproj, rsp = sys.argv[1], sys.argv[2], sys.argv[3]
 root = ET.parse(csproj).getroot()
@@ -79,17 +79,10 @@ with open(rsp, "w") as f:
     for p in files:
         f.write('"%s"\n' % p)
 PY
-    # shellcheck disable=SC2086
-    csc -nologo -nowarn:1591,0168,0219,0162 -langversion:7.3 -target:library -nostdlib -noconfig \
-      -out:"$OUT/OutSystems.NssXmlRecords.dll" $FW $OS @"$OUT/ext-files.rsp" >"$OUT/build-ext.log" 2>&1 \
-      || { grep -v warning "$OUT/build-ext.log"; echo "extension build failed"; exit 2; }
-  else
-    EXT_FILES=$(find "$EXT_SRC" -maxdepth 1 -name '*.cs' ! -name '%Name%*' ! -name 'Test.cs')
-    # shellcheck disable=SC2086
-    csc -nologo -nowarn:1591,0168,0219,0162 -langversion:7.3 -target:library -nostdlib -noconfig \
-      -out:"$OUT/OutSystems.NssXmlRecords.dll" $FW $OS $EXT_FILES >"$OUT/build-ext.log" 2>&1 \
-      || { grep -v warning "$OUT/build-ext.log"; echo "extension build failed"; exit 2; }
-  fi
+  # shellcheck disable=SC2086
+  csc -nologo -nowarn:1591,0168,0219,0162 -langversion:7.3 -target:library -nostdlib -noconfig \
+    -out:"$OUT/OutSystems.NssXmlRecords.dll" $FW $OS @"$OUT/ext-files.rsp" >"$OUT/build-ext.log" 2>&1 \
+    || { grep -v warning "$OUT/build-ext.log"; echo "extension build failed"; exit 2; }
 fi
 
 # the tests: C# 5 only, so they can also run under Windows PowerShell 5.1 Add-Type

@@ -15,6 +15,23 @@ $ErrorActionPreference = "Stop"
 function Default([string]$value, [string]$fallback) { if ($value) { $value } else { $fallback } }
 function Fail([string]$message) { Write-Host $message; exit 2 }
 
+function Get-CsprojCompileFiles([string]$srcDir) {
+    $csproj = Join-Path $srcDir "XmlRecords.csproj"
+    if (-not (Test-Path $csproj)) { Fail "missing $csproj" }
+    [xml]$proj = Get-Content -Path $csproj -Raw -Encoding UTF8
+    $files = @()
+    foreach ($node in $proj.SelectNodes("//*[local-name()='Compile']")) {
+        $inc = $node.GetAttribute("Include")
+        if ($inc) {
+            $full = Join-Path $srcDir $inc
+            if (-not (Test-Path $full)) { Fail "missing source file from csproj: $full" }
+            $files += $full
+        }
+    }
+    if ($files.Count -eq 0) { Fail "no <Compile> entries found in $csproj" }
+    return $files
+}
+
 $here = $PSScriptRoot
 $tests = Split-Path $here -Parent
 $extSrc = Default $env:EXT_SRC (Join-Path $tests "..\XmlRecords\Source\NET")
@@ -51,7 +68,7 @@ $extDll = Join-Path $out "OutSystems.NssXmlRecords.dll"
 if ($env:EXT_DLL) { Copy-Item $env:EXT_DLL $extDll }
 else {
     # the tests' compiler options plus -optimize+ (a Release build, as Integration Studio publishes)
-    $extFiles = Get-ChildItem -Path $extSrc -Filter *.cs -File | Where-Object { $_.Name -notlike "%Name%*" } | ForEach-Object { $_.FullName }
+    $extFiles = @(Get-CsprojCompileFiles $extSrc)
     & $csc -nologo -nowarn:1591,0168,0219,0162 -langversion:7.3 -optimize+ -target:library -nostdlib -noconfig "-out:$extDll" @fw @os @extFiles > (Join-Path $out "build-ext.log")
     if ($LASTEXITCODE -ne 0) { Get-Content (Join-Path $out "build-ext.log") | Where-Object { $_ -notmatch "warning" }; Fail "extension build failed" }
 }
@@ -62,11 +79,11 @@ $benchFiles = "Bench.cs", "Dumper.cs", "BenchTypes.cs" | ForEach-Object { Join-P
 if ($LASTEXITCODE -ne 0) { Get-Content (Join-Path $out "build-bench.log") | Where-Object { $_ -notmatch "warning" }; Fail "benchmark build failed" }
 
 # IIS runs the OutSystems applications with the server garbage collector: measure with it too
-Set-Content -Path ($benchExe + ".config") -Value '<?xml version="1.0"?><configuration><runtime><gcServer enabled="true"/></runtime></configuration>'
+Set-Content -Path ($benchExe + ".config") -Value '<?xml version="1.0"?><configuration><runtime><gcServer enabled="true"/></runtime></configuration>' -Encoding UTF8
 
 $results = Join-Path $out "results.tsv"
 $header = "label`tworkload`tsamples`tbatch`tmedian_ms`tp95_ms`tmin_ms`tmean_ms`talloc_bytes`tgc0`tgc1`tgc2`tresult_chars`tresult_sha256`tstate"
-Set-Content -Path $results -Value $header
+[System.IO.File]::WriteAllText($results, $header + "`n", (New-Object System.Text.UTF8Encoding $false))
 Write-Host $header
 if (-not $BenchArgs) { $BenchArgs = @() }
 Push-Location $out

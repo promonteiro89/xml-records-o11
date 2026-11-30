@@ -14,6 +14,23 @@ $ErrorActionPreference = "Stop"
 function Default([string]$value, [string]$fallback) { if ($value) { $value } else { $fallback } }
 function Fail([string]$message) { Write-Host $message; exit 2 }
 
+function Get-CsprojCompileFiles([string]$srcDir) {
+    $csproj = Join-Path $srcDir "XmlRecords.csproj"
+    if (-not (Test-Path $csproj)) { Fail "missing $csproj" }
+    [xml]$proj = Get-Content -Path $csproj -Raw -Encoding UTF8
+    $files = @()
+    foreach ($node in $proj.SelectNodes("//*[local-name()='Compile']")) {
+        $inc = $node.GetAttribute("Include")
+        if ($inc) {
+            $full = Join-Path $srcDir $inc
+            if (-not (Test-Path $full)) { Fail "missing source file from csproj: $full" }
+            $files += $full
+        }
+    }
+    if ($files.Count -eq 0) { Fail "no <Compile> entries found in $csproj" }
+    return $files
+}
+
 $here = $PSScriptRoot
 $tests = Split-Path $here -Parent
 $extSrc = Default $env:EXT_SRC (Join-Path $tests "..\XmlRecords\Source\NET")
@@ -50,7 +67,7 @@ function Build([string]$name, [string]$source, [string]$dll) {
     $extDll = Join-Path $out "OutSystems.NssXmlRecords.dll"
     if ($dll) { Copy-Item $dll $extDll }
     else {
-        $extFiles = Get-ChildItem -Path $source -Filter *.cs -File | Where-Object { $_.Name -notlike "%Name%*" } | ForEach-Object { $_.FullName }
+        $extFiles = @(Get-CsprojCompileFiles $source)
         & $csc -nologo -nowarn:1591,0168,0219,0162 -langversion:7.3 -optimize+ -target:library -nostdlib -noconfig "-out:$extDll" @fw @os @extFiles > (Join-Path $out "build-ext.log")
         if ($LASTEXITCODE -ne 0) { Get-Content (Join-Path $out "build-ext.log") | Where-Object { $_ -notmatch "warning" }; Fail "extension build failed ($name)" }
     }

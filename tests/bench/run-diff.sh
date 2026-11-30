@@ -35,10 +35,32 @@ build() {
    -r:$OUT/OutSystems.HubEdition.DatabaseAbstractionLayer.dll"
   if [ -n "$3" ]; then cp "$3" "$OUT/OutSystems.NssXmlRecords.dll"
   else
-    EXT_FILES=$(find "$2" -maxdepth 1 -name '*.cs' ! -name '%Name%*')
+    CSPROJ="$2/XmlRecords.csproj"
+    [ -f "$CSPROJ" ] || { echo "missing $CSPROJ ($1)"; exit 2; }
+    python3 - "$2" "$CSPROJ" "$OUT/ext-files.rsp" <<'PY' || { echo "failed to read $CSPROJ ($1)"; exit 2; }
+import os, sys, xml.etree.ElementTree as ET
+src, csproj, rsp = sys.argv[1], sys.argv[2], sys.argv[3]
+root = ET.parse(csproj).getroot()
+files = []
+for el in root.iter():
+    if el.tag.endswith("}Compile") or el.tag == "Compile":
+        inc = el.get("Include")
+        if inc:
+            full = os.path.join(src, inc.replace("\\", os.sep))
+            if not os.path.isfile(full):
+                sys.stderr.write("missing source file from csproj: %s\n" % full)
+                sys.exit(1)
+            files.append(full)
+if not files:
+    sys.stderr.write("no <Compile> entries found in %s\n" % csproj)
+    sys.exit(1)
+with open(rsp, "w") as f:
+    for p in files:
+        f.write('"%s"\n' % p)
+PY
     # shellcheck disable=SC2086
     csc -nologo -nowarn:1591,0168,0219,0162 -langversion:7.3 -optimize+ -target:library -nostdlib -noconfig \
-      -out:"$OUT/OutSystems.NssXmlRecords.dll" $FW $OS $EXT_FILES >"$OUT/build-ext.log" 2>&1 \
+      -out:"$OUT/OutSystems.NssXmlRecords.dll" $FW $OS @"$OUT/ext-files.rsp" >"$OUT/build-ext.log" 2>&1 \
       || { grep -v warning "$OUT/build-ext.log"; echo "extension build failed ($1)"; exit 2; }
   fi
   # shellcheck disable=SC2086
