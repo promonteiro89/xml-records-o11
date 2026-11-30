@@ -13,13 +13,13 @@ namespace OutSystems.NssXmlRecords {
 		/// <param name="ssXml">The XML to read. Its top elements must have the name of the list&apos;s record type, or the EffectiveName set for it in XmlConfig.</param>
 		/// <param name="ssRecordList">The Record List variable to fill. Each record read from the XML is appended to it.</param>
 		/// <param name="ssXmlConfig">Settings per record type. Leave it empty to use the record and attribute names.</param>
-		/// <param name="ssIgnoreXMLDeclarationAndNS">When True, the XML declaration and the xmlns and xsi attributes are removed before reading, so elements with a namespace are matched by name. Default True.</param>
+		/// <param name="ssIgnoreXmlDeclarationAndNS">When True, the XML declaration and the xmlns and xsi attributes are removed before reading, so elements with a namespace are matched by name. Default True.</param>
 		/// <param name="ssAttributePrefix">Used only when DefaultConfig.AttributePrefix is empty. Attributes whose name starts with this prefix are read from XML attributes.</param>
 		/// <param name="ssDefaultConfig">Defaults for every record, such as the prefixes and the number and date formats.</param>
 		/// <param name="ssBypassRootRecordListNode">When True and the root element is &lt;RecordList&gt;, its child elements are read as the records. Default True.</param>
 		/// <param name="ssBypassComments">When True, XML comments are removed before reading. Default False.</param>
-		/// <param name="ssShowXMLInLogs">When True, the error raised for XML that can&apos;t be parsed includes the XML. Set it to False when the XML has sensitive data. Default True.</param>
-		void MssXmlToRecordList(string ssXml, object ssRecordList, RLRecordXmlConfigRecordList ssXmlConfig, bool ssIgnoreXMLDeclarationAndNS, string ssAttributePrefix, RCDefaultXmlConfigRecord ssDefaultConfig, bool ssBypassRootRecordListNode, bool ssBypassComments, bool ssShowXMLInLogs);
+		/// <param name="ssShowXmlInLogs">When True, the error raised for XML that can&apos;t be parsed includes the XML. Set it to False when the XML has sensitive data. Default True.</param>
+		void MssXmlToRecordList(string ssXml, object ssRecordList, RLRecordXmlConfigRecordList ssXmlConfig, bool ssIgnoreXmlDeclarationAndNS, string ssAttributePrefix, RCDefaultXmlConfigRecord ssDefaultConfig, bool ssBypassRootRecordListNode, bool ssBypassComments, bool ssShowXmlInLogs);
 
 		/// <summary>
 		/// Writes a Record as XML, with its nested records and lists.

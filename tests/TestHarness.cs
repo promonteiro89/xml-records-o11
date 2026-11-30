@@ -240,8 +240,8 @@ public static class XR
         return xml;
     }
 
-    /// <summary>XmlToRecordList with the inputs' defaults: IgnoreXMLDeclarationAndNS False, AttributePrefix
-    /// "", BypassRootRecordListNode True, BypassComments False, ShowXMLInLogs False.</summary>
+    /// <summary>XmlToRecordList with the inputs' defaults: IgnoreXmlDeclarationAndNS False, AttributePrefix
+    /// "", BypassRootRecordListNode True, BypassComments False, ShowXmlInLogs False.</summary>
     public static void FromXml(string xml, object list, RLRecordXmlConfigRecordList config, RCDefaultXmlConfigRecord defaults)
     {
         Ext.MssXmlToRecordList(xml, list, config, false, "", defaults, true, false, false);

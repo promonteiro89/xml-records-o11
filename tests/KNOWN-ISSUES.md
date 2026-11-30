@@ -12,7 +12,7 @@ A registered check that passes where it should fail fails the run until the entr
 does a registered check that no longer runs. When a fix is released, the baseline DLL is replaced by the
 new release, its entries are removed from `KnownIssues.cs` and the issue gets its version below.
 
-The baseline is XML Records 1.6.17 as published on the Forge (`tests/lib/baseline`). The Forge's 1.6.16 and 1.6.17 packages are earlier uploads with the same DLL; this repository's v1.6.16 is newer than both. Line numbers
+The baseline is XML Records 1.6.17 as published on the Forge (`tests/lib/baseline`). The Forge's 1.6.16 and 1.6.17 packages are earlier uploads with the same DLL; this repository's 1.6.18 is newer than both. Line numbers
 refer to `XmlRecords/Source/NET/` unless another file is named; for the date issues the published code is
 the old `TypeMapper` (decompiled from the baseline DLL), which the source replaced.
 Severity: **High** loses or corrupts data, or does the wrong thing silently; **Medium** wrong result
@@ -36,7 +36,7 @@ or crash in a plausible use; **Low** edge input, unclear error, cosmetic.
 
 | ID | Sev | Action(s) | Symptom | Cause |
 |---|---|---|---|---|
-| KI-05 | High | XmlToRecordList | XML with a default namespace (as RecordToXml writes it when a RecordXmlConfig has Namespace) is read without its nested list items: the list comes back empty, no error. Works only with IgnoreXMLDeclarationAndNS True. | The list items are looked up with an XPath without namespace (`SelectNodes("./" + name)`, RecordXmlDeserializer.cs:164 and :168). |
+| KI-05 | High | XmlToRecordList | XML with a default namespace (as RecordToXml writes it when a RecordXmlConfig has Namespace) is read without its nested list items: the list comes back empty, no error. Works only with IgnoreXmlDeclarationAndNS True. | The list items are looked up with an XPath without namespace (`SelectNodes("./" + name)`, RecordXmlDeserializer.cs:164 and :168). |
 | KI-06 | High | XmlToRecordList | An EffectiveName configured with a hierarchical key (`Order/OrderLine`, `Order/Customer`) is used when writing but not when reading: a list's items come back as one blank item, a Child-mode record comes back empty, no error. | The reader looks the child's config up without the parent's name (`GetConfig(parentHierarchy + "/" + childRecName)`, RecordXmlDeserializer.cs:142 and :161) while the writer includes it. |
 
 ### Without a failing check
@@ -47,13 +47,13 @@ listed because they surprise users.
 | Note |
 |---|
 | The XmlToRecordList input AttributePrefix is used only when DefaultConfig.AttributePrefix is empty, and the structure's default is `Attr_`, so with the platform defaults the input has no effect. |
-| An XML declaration or a top-level comment in the input is taken as a record (`The current node (xml) does not match ...`) unless IgnoreXMLDeclarationAndNS / BypassComments are True. |
+| An XML declaration or a top-level comment in the input is taken as a record (`The current node (xml) does not match ...`) unless IgnoreXmlDeclarationAndNS / BypassComments are True. |
 | A record element that holds only text (`<Test>abc</Test>`) gives that text to every attribute of the record. |
 | With EffectiveName set, the "does not match" error names the structure, not the EffectiveName expected. |
 | With the platform defaults the output is re-formatted by the ExcludeIfNull clean-up: two-space indentation and Environment.NewLine; with ExcludeIfNull False it is tab-indented with CRLF. The XML declaration and the `<RecordList>` lines always end with Environment.NewLine. |
 | A Decimal keeps its scale (`1234.50`, default `0.0`), and TypeDecimalCulture also accepts that culture's thousands separators when reading. |
 
-## Fixed in v1.6.16 of this repository (not in the Forge 1.6.17 baseline)
+## Fixed in 1.6.18 (not in the Forge 1.6.17 baseline)
 
 The date/time converter (`XmlDateTimeConverter` in TypeMapper.cs) replaces the published code's
 date handling. Its checks are KNOWN on the published DLL and pass on the source.
