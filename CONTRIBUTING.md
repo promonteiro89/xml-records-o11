@@ -24,13 +24,19 @@
 
 ## Releasing
 
-1. Build the `.xif` in the release branch: open the previous release's `XmlRecords.xif`, put the changed source files back in `XmlRecords/Source/NET` (with CRLF line endings), then compile and save in Integration Studio **without publishing**. Reopen a fresh copy and check it unpacks exactly the repository's source.
-2. Check the `.xif` isn't IP-protected: `istudio info XmlRecords.xif` must report `ipProtected: false`. Integration Studio stamps an environment's activation code into the file when it saves while connected to an IP-protected environment (a personal environment, for example, and every 1-Click Publish saves first). A stamped `.xif` can't be published to any other environment, so never commit one.
-3. Put the new version at the start of the application's description (`Version X.Y.Z.`), in Service Studio (the application's Edit) and on the Forge, so it's clear which version is installed. The extension's own description has no version.
-4. Commit the `.xif` in the pull request, and merge it once the tests pass.
-5. Tag the merge `vX.Y.Z` and create a GitHub release with the `.xif` attached and the CHANGELOG entry as notes.
-6. Before publishing, download the version that is on the server and compare its source with the previous release, so nothing published from elsewhere is overwritten. Then publish **a copy** of the `.xif`, so the committed file stays unstamped.
-7. Upload the `.xif` to the Forge with the same version as the tag (the Forge already used 1.6.16 and 1.6.17 for the pre-fix DLL, so releases from this repository start at 2.0.0). Once it is there, replace `tests/lib/baseline/OutSystems.NssXmlRecords.dll` with the release's DLL, update the SHA-1 in `tests/lib/README.md`, and remove the `KnownIssues.cs` entries of the issues the release fixed.
+1. Set `AssemblyFileVersion` and `AssemblyInformationalVersion` in `XmlRecords/Source/NET/AssemblyInfo.cs` to the release version `X.Y.Z` (leave `AssemblyVersion` unchanged so consumers don't need reference refreshes), and put `## X.Y.Z` at the top of [CHANGELOG.md](CHANGELOG.md).
+2. Build the `.xif` in Integration Studio from the release commit: open the previous release's `XmlRecords.xif`, put the changed source files in `XmlRecords/Source/NET` (with CRLF line endings), then **compile and save** in Integration Studio **without publishing** so the freshly built DLL is re-embedded.
+3. Verify the `.xif` before committing or tagging:
+
+       python3 scripts/check-xif.py XmlRecords.xif --version X.Y.Z
+       TARGET=xif tests/run-tests.sh
+
+   `check-xif.py` verifies that every `.cs`/`.csproj`/`.sln` in the `.xif` is byte-identical to the repository, only `OutSystems.NssXmlRecords.dll` is deployed as `Binaries`, `ActivationCode` is empty and `Valid="Yes"` (not IP-protected), the embedded DLL is built from the current sources and matches `X.Y.Z`, and `CHANGELOG.md` starts with `## X.Y.Z`. `TARGET=xif` extracts the embedded DLL and runs the full test suite against it (must end with `Failed: 0`). Integration Studio stamps an environment's activation code into the file when it saves while connected to an IP-protected environment (a personal environment, for example, and every 1-Click Publish saves first); a stamped `.xif` can't be published to any other environment, so never commit one (`istudio info XmlRecords.xif` also reports `ipProtected: false`).
+4. Put the new version at the start of the application's description (`Version X.Y.Z.`), in Service Studio (the application's Edit) and on the Forge, so it's clear which version is installed. The extension's own description has no version.
+5. Commit the `.xif` in the pull request, and merge it once the checks and tests pass.
+6. Tag the merge `vX.Y.Z` and create a GitHub release with the `.xif` attached and the CHANGELOG entry as notes.
+7. Before publishing, download the version that is on the server and compare its source with the previous release, so nothing published from elsewhere is overwritten. Then publish **a copy** of the `.xif`, so the committed file stays unstamped.
+8. Upload the `.xif` to the Forge with the same version as the tag (the Forge already used 1.6.16 and 1.6.17 for the pre-fix DLL, so releases from this repository start at 2.0.0). Once it is there, replace `tests/lib/baseline/OutSystems.NssXmlRecords.dll` with the released DLL (for example with `python3 scripts/check-xif.py XmlRecords.xif --extract-dll tests/lib/baseline/OutSystems.NssXmlRecords.dll`), update the SHA-1 in `tests/lib/README.md`, and remove the `KnownIssues.cs` entries of the issues the release fixed.
 
 ## Code conventions
 
