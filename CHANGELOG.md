@@ -4,6 +4,31 @@ Releases of this repository, newest first. The `.xif` of each release is attache
 
 The Forge's 1.6.16 and 1.6.17 packages are earlier uploads with the same DLL, from before this repository. Release 2.0.0 here is newer than both, and the first one from this repository.
 
+## 2.0.1 (2026-11-30)
+
+A hotfix for the package and for calls that threw, crashed or lost data.
+
+- The released 2.0.0 package contained a DLL built before the last source change. Its error message for XML that can't be parsed still named `ShowXMLInLogs`. The package is now rebuilt from the tagged source.
+- Every package so far, 2.0.0 included, deployed `nunit.framework.dll` and `OutSystems.NssCsv.dll` with every module that used the extension. The package now deploys only the extension's DLL.
+- The DLL in the package now has the release number, 2.0.1, as its file version. It was 11.16.0.35766, the platform's version, in every earlier package. Publishing the extension from Integration Studio rebuilds the DLL with the platform's version.
+- A date format with a quoted `|`, such as `dd'|'MM'|'yyyy`, threw an error. It worked in 1.6.17 and works again. A `|` inside quotes or after `\` is part of the format and doesn't separate two formats (KI-18).
+- `XmlToRecordList` could end the server process with a stack overflow, which can't be caught, on XML nested some thousands of levels deep inside one value. Every app in that process stopped. Such XML is now read without a crash (KI-19).
+- With DefaultConfig's ExcludeIfNull True (the default), `RecordToXml` and `RecordListToXml` deleted records and lists whose values were only in XML attributes. The whole result could be empty text, for example a list of such records with AddRootNode True. They are now kept (KI-20).
+- `RecordListToXml` with every input at its default threw "There are multiple root elements" for two or more records. It now writes the records side by side (KI-01).
+- Integer and Long Integer values were written and read with the server's culture. On a server whose culture has its own minus sign, -5 was written as `−5` (U+2212), and `-5` couldn't be read. The invariant culture is now used. `−5`, as those servers wrote it, is now also read on every server (KI-21).
+- On a server whose culture's calendar covers only some years, such as ar-SA (Um Al Qura, 1900-04-30 to 2077-11-16), `RecordToXml` and `RecordListToXml` threw for any date outside that range. That includes the null date and every Time value, so most records with a date attribute threw. These dates are now written (KI-21).
+- `RecordToXml` and `RecordListToXml` threw `NullReferenceException` for an attribute holding null, which only C# code can set. It is now treated as empty text (KI-22).
+- A call that failed left the caller's list in an iterating state, so the next use of that list threw. The list can now be used again (KI-23).
+- `XmlToRecordList` threw `NullReferenceException` when an element without child elements had an XML attribute named like a nested record or list, as in `<Order Customer="x"/>`. The XML attribute is no longer used for that record or list (KI-24).
+- The `RecordListToXml` error message for a parameter that isn't a record list said "deserialize". It now says "serialize" (KI-25).
+
+Behaviour changes: check these before upgrading.
+
+- Results change for calls that threw, crashed or lost data. Records and lists that were deleted from the XML now appear in it.
+- On a server whose culture has its own minus sign, negative Integer and Long Integer values are now written with `-`.
+- With ExcludeIfNull True and AddRootNode False, `RecordListToXml` now returns two or more records side by side, separated by a line break, instead of throwing (KI-01). This is a fragment, not one XML document, and `XmlToRecordList` can't read it. Set AddRootNode to True for that.
+- When `RecordListToXml` fails on a record, the caller's list is left on that record.
+
 ## 2.0.0 (2026-11-30)
 
 Dates and times are read in the formats XML providers actually send, and no longer depend on the server's regional settings.

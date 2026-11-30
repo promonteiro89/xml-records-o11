@@ -7,7 +7,7 @@ An Integration Studio extension (.NET Framework 4.8) that converts OutSystems 11
 
 The extension is published on the OutSystems Forge as [**XML Records**](https://www.outsystems.com/forge/component-overview/153/xml-records-o11). This repository is where changes are made and tested before a release.
 
-**Version numbers:** the Forge's 1.6.16 and 1.6.17 packages are earlier uploads that contain the same DLL, from before this repository. The first release from this repository is 2.0.0, the same number on GitHub and on the Forge. It holds the fixes listed in the [changelog](CHANGELOG.md).
+**Version numbers:** the Forge's 1.6.16 and 1.6.17 packages are earlier uploads that contain the same DLL, from before this repository. Releases from this repository are 2.0.0 and later, with the same numbers on GitHub and on the Forge. The [changelog](CHANGELOG.md) lists what each one changes.
 
 ## Table of Contents
 
@@ -58,7 +58,7 @@ The serializer walks the record by reflection. It reads the `ss`-prefixed fields
 | Action | What it does |
 |---|---|
 | `RecordToXml(Record, XmlConfig, DefaultConfig, out Xml)` | Writes one record, including its nested records and lists, as XML. |
-| `RecordListToXml(RecordList, XmlConfig, DefaultConfig, AddRootNode, out Xml)` | Writes every record of a list. AddRootNode wraps them in `<RecordList>`. |
+| `RecordListToXml(RecordList, XmlConfig, DefaultConfig, AddRootNode, out Xml)` | Writes every record of a list. AddRootNode wraps them in `<RecordList>`. Without AddRootNode, two or more records are written side by side, which is not a single XML document, and `XmlToRecordList` can't read it. |
 | `XmlToRecordList(Xml, RecordList, XmlConfig, IgnoreXmlDeclarationAndNS, AttributePrefix, DefaultConfig, BypassRootRecordListNode, BypassComments, ShowXmlInLogs)` | Reads XML into the record list passed in. Its record type decides which elements are expected. |
 
 `Record` and `RecordList` are typed `Object` in the extension. Pass the record or list variable itself, and it is read or filled by reflection.
@@ -76,13 +76,15 @@ The serializer walks the record by reflection. It reads the `ss`-prefixed fields
 | Namespace | Default namespace written on the record's element. |
 | AttributesConfig | List of `AttributeXmlConfig`: per attribute Name, AttributeName (element or XML attribute name), ExcludeIfNull, NullableValue, RecordMode and RecordListMode. |
 
-`DefaultConfig` (`DefaultXmlConfig`) holds the defaults for every record: ExcludeIfNull, RecordMode / RecordListMode (`Child` or `Sequence`), AttributePrefix (default `Attr_`, attributes with this prefix are written as XML attributes), ContentPrefix (`Cont_`, written as the element's text), XmlDeclaration, Indentation, TypeDecimalCulture and the three date formats below.
+`DefaultConfig` (`DefaultXmlConfig`) holds the defaults for every record: ExcludeIfNull, RecordMode / RecordListMode (`C` or `S`), AttributePrefix (default `Attr_`, attributes with this prefix are written as XML attributes), ContentPrefix (`Cont_`, written as the element's text), XmlDeclaration, Indentation, TypeDecimalCulture and the three date formats below.
+
+RecordMode and RecordListMode take `C` (Child) or `S` (Sequence), in `AttributeXmlConfig` and in `DefaultXmlConfig`. Any other value is read as Child, without an error. This includes the word `Sequence`, a lowercase `s` and an empty value. A row in AttributesConfig sets both modes for its attribute: their defaults are RecordMode `S` and RecordListMode `C`, whatever DefaultConfig says.
 
 ---
 
 ## Dates and times
 
-From 2.0.0 on, every date conversion uses the invariant culture, so the server's regional settings never change the result.
+From 2.0.0 on, every date is written and read in the invariant culture, so the server's regional settings don't change the text. Up to 2.0.0, a server whose calendar covers only some years, such as ar-SA, could still throw on write (fixed in 2.0.1).
 
 | Setting | Written as (default) | Read (default) |
 |---|---|---|
@@ -90,7 +92,7 @@ From 2.0.0 on, every date conversion uses the invariant culture, so the server's
 | TypeDateFormat | `yyyy-MM-dd` | `yyyy-MM-dd`, optional `Z` / `±hh:mm` (ignored) |
 | TypeTimeFormat | `HH:mm:ss` | `HH:mm`, optional seconds and fraction |
 
-- Each setting can hold several .NET custom formats separated by `|`, for example `dd/MM/yyyy HH:mm:ss|yyyy-MM-ddTHH:mm:ss`. The first one is used when writing, and all of them are tried when reading.
+- Each setting can hold several .NET custom formats separated by `|`, for example `dd/MM/yyyy HH:mm:ss|yyyy-MM-ddTHH:mm:ss`. The first one is used when writing, and all of them are tried when reading. A `|` inside quotes (`dd'|'MM'|'yyyy`) or after `\` is part of the format and doesn't separate two formats.
 - When reading, the DateTime, Date and Time lists are tried in that order, whatever the attribute's type. The first list that matches wins, so with `TypeDateFormat=yyMMdd` and `TypeTimeFormat=HHmmss` the text `121110` reads as the date 2012-11-10, not as a time.
 - A Date Time value with `Z` or an offset is converted to the server's local time. The value keeps its time even when the attribute is a Date, so `2024-07-01T00:00:00+02:00` read into a Date attribute holds 2024-06-30 23:00:00 on a server in Lisbon, which shows as 2024-06-30.
 - In a custom format, any zone specifier (`K`, `z`, `zz`, `zzz` or an unquoted `Z`) converts the value on read. An unquoted `Z` also writes the server's local time followed by a literal `Z`, so `yyyy-MM-ddTHH:mm:ssZ` shifts the value by the server's offset on every round trip. Quote it (`yyyy-MM-dd'T'HH:mm:ss'Z'`) to read and write the value as written. Time values with a zone (`13:45:30Z`) are rejected by the default formats.
