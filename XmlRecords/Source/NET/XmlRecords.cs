@@ -114,13 +114,13 @@ namespace OutSystems.NssXmlRecords
         /// <param name="ssXml">The XML to deserialize. The top set of nodes must match the definition of the RecordList records</param>
         /// <param name="ssRecordList">RecordList of objects with the expected structure to load from the XML</param>
         /// <param name="ssXmlConfig"></param>
-        /// <param name="ssIgnoreXMLDeclarationAndNS"></param>
+        /// <param name="ssIgnoreXmlDeclarationAndNS"></param>
         /// <param name="ssAttributePrefix"></param>
         /// <param name="ssDefaultConfig"></param>
         /// <param name="ssBypassRootRecordListNode"></param>
         /// <param name="ssBypassComments"></param>
-        /// <param name="ssShowXMLInLogs"></param>
-        public void MssXmlToRecordList(string ssXml, object ssRecordList, RLRecordXmlConfigRecordList ssXmlConfig, bool ssIgnoreXMLDeclarationAndNS, string ssAttributePrefix, RCDefaultXmlConfigRecord ssDefaultConfig, bool ssBypassRootRecordListNode, bool ssBypassComments, bool ssShowXMLInLogs) {
+        /// <param name="ssShowXmlInLogs"></param>
+        public void MssXmlToRecordList(string ssXml, object ssRecordList, RLRecordXmlConfigRecordList ssXmlConfig, bool ssIgnoreXmlDeclarationAndNS, string ssAttributePrefix, RCDefaultXmlConfigRecord ssDefaultConfig, bool ssBypassRootRecordListNode, bool ssBypassComments, bool ssShowXmlInLogs) {
             
             RecordList recordList = ssRecordList as RecordList;
             if ((object)recordList == null)
@@ -130,7 +130,7 @@ namespace OutSystems.NssXmlRecords
             try
             {
                 doc = new XmlDocument();
-                if (ssIgnoreXMLDeclarationAndNS)
+                if (ssIgnoreXmlDeclarationAndNS)
                 {
                     int declarationEnd = ssXml.IndexOf("?>");
                     if (declarationEnd > 0)
@@ -152,10 +152,10 @@ namespace OutSystems.NssXmlRecords
             }
             catch (Exception ex)
             {
-                if (ssShowXMLInLogs) { 
+                if (ssShowXmlInLogs) { 
                     throw new ApplicationException("Unable to load xml document: " + ssXml, ex); 
                 } else {
-                    throw new ApplicationException("Unable to load xml document - set the ShowXMLInLogs input to True for more details");
+                    throw new ApplicationException("Unable to load xml document - set the ShowXmlInLogs input to True for more details");
                 }
                 
             }

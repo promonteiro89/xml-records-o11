@@ -8,7 +8,7 @@
 
 ## Workflow
 
-1. Create a branch from `main`, named after the release or the change, e.g. `fix/1.6.16`.
+1. Create a branch from `main`, named after the release or the change, e.g. `fix/1.6.19`.
 2. Make the change in the hand-written files: `XmlRecords.cs`, `RecordXmlSerializer.cs`, `RecordXmlDeserializer.cs`, `XmlSerializerConfig.cs`, `XmlSerializerAttributeConfig.cs` or `TypeMapper.cs`.
 3. Update the tests in the same branch:
    - a fix makes the checks of its known issue pass: mark its entries `Fixed` in `tests/KnownIssues.cs` and move the issue to "Fixed" in `tests/KNOWN-ISSUES.md`;
@@ -26,10 +26,11 @@
 
 1. Build the `.xif` in the release branch: open the previous release's `XmlRecords.xif`, put the changed source files back in `XmlRecords/Source/NET` (with CRLF line endings), then compile and save in Integration Studio **without publishing**. Reopen a fresh copy and check it unpacks exactly the repository's source.
 2. Check the `.xif` isn't IP-protected: `istudio info XmlRecords.xif` must report `ipProtected: false`. Integration Studio stamps an environment's activation code into the file when it saves while connected to an IP-protected environment (a personal environment, for example, and every 1-Click Publish saves first). A stamped `.xif` can't be published to any other environment, so never commit one.
-3. Commit the `.xif` in the pull request, and merge it once the tests pass.
-4. Tag the merge `vX.Y.Z` and create a GitHub release with the `.xif` attached and the CHANGELOG entry as notes.
-5. Before publishing, download the version that is on the server and compare its source with the previous release, so nothing published from elsewhere is overwritten. Then publish **a copy** of the `.xif`, so the committed file stays unstamped.
-6. Upload the `.xif` to the Forge. The Forge already used 1.6.16 and 1.6.17 for the pre-fix DLL, so the Forge version can't always match the tag; give it the next free Forge number and name the tag in its release notes. Once it is there, replace `tests/lib/baseline/OutSystems.NssXmlRecords.dll` with the release's DLL, update the SHA-1 in `tests/lib/README.md`, and remove the `KnownIssues.cs` entries of the issues the release fixed.
+3. Put the new version at the start of the extension's description (`Version X.Y.Z.`), so Service Studio shows which version a module uses: `istudio set XmlRecords.xif project:CKIsH6O2Yk+pMNZYMYGVOw description "Version X.Y.Z. ..."`.
+4. Commit the `.xif` in the pull request, and merge it once the tests pass.
+5. Tag the merge `vX.Y.Z` and create a GitHub release with the `.xif` attached and the CHANGELOG entry as notes.
+6. Before publishing, download the version that is on the server and compare its source with the previous release, so nothing published from elsewhere is overwritten. Then publish **a copy** of the `.xif`, so the committed file stays unstamped.
+7. Upload the `.xif` to the Forge with the same version as the tag (the Forge already used 1.6.16 and 1.6.17 for the pre-fix DLL, so releases from this repository start at 1.6.18). Once it is there, replace `tests/lib/baseline/OutSystems.NssXmlRecords.dll` with the release's DLL, update the SHA-1 in `tests/lib/README.md`, and remove the `KnownIssues.cs` entries of the issues the release fixed.
 
 ## Code conventions
 

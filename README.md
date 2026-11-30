@@ -7,7 +7,7 @@ An Integration Studio extension (.NET Framework 4.8) that converts OutSystems 11
 
 The extension is published on the OutSystems Forge as [**XML Records**](https://www.outsystems.com/forge/component-overview/153/xml-records-o11). This repository is where changes are made and tested before a release.
 
-**Version numbers:** the Forge's 1.6.16 and 1.6.17 packages are earlier uploads that contain the same DLL, from before this repository. This repository's v1.6.16 is newer than both and holds the fixes listed in the [changelog](CHANGELOG.md).
+**Version numbers:** the Forge's 1.6.16 and 1.6.17 packages are earlier uploads that contain the same DLL, from before this repository. The first release from this repository is 1.6.18, the same number on GitHub and on the Forge. It holds the fixes listed in the [changelog](CHANGELOG.md).
 
 ## Table of Contents
 
@@ -60,7 +60,7 @@ The serializer walks the record by reflection. It reads the `ss`-prefixed fields
 |---|---|
 | `RecordToXml(Record, XmlConfig, DefaultConfig, out Xml)` | Writes one record, including its nested records and lists, as XML. |
 | `RecordListToXml(RecordList, XmlConfig, DefaultConfig, AddRootNode, out Xml)` | Writes every record of a list. AddRootNode wraps them in `<RecordList>`. |
-| `XmlToRecordList(Xml, RecordList, XmlConfig, IgnoreXMLDeclarationAndNS, AttributePrefix, DefaultConfig, BypassRootRecordListNode, BypassComments, ShowXMLInLogs)` | Reads XML into the record list passed in. Its record type decides which elements are expected. |
+| `XmlToRecordList(Xml, RecordList, XmlConfig, IgnoreXmlDeclarationAndNS, AttributePrefix, DefaultConfig, BypassRootRecordListNode, BypassComments, ShowXmlInLogs)` | Reads XML into the record list passed in. Its record type decides which elements are expected. |
 
 `Record` and `RecordList` are typed `Object` in the extension. Pass the record or list variable itself, and it is read or filled by reflection.
 
@@ -83,7 +83,7 @@ The serializer walks the record by reflection. It reads the `ss`-prefixed fields
 
 ## Dates and times
 
-From 1.6.16 on, every date conversion uses the invariant culture, so the server's regional settings never change the result.
+From 1.6.18 on, every date conversion uses the invariant culture, so the server's regional settings never change the result.
 
 | Setting | Written as (default) | Read (default) |
 |---|---|---|

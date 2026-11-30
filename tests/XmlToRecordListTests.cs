@@ -135,20 +135,20 @@ public static class XmlToRecordListTests
             typeof(ApplicationException), "The current node (Items) does not match the record definition (Test)");
         TestLog.Eq("an empty <RecordList> gives no records", "0:", TD.Show(Read("<RecordList></RecordList>", false, "", true, false, false)));
 
-        TestLog.Throws("an XML declaration with IgnoreXMLDeclarationAndNS False is taken as a record, ApplicationException",
+        TestLog.Throws("an XML declaration with IgnoreXmlDeclarationAndNS False is taken as a record, ApplicationException",
             XR.Throws(delegate { Read("<?xml version=\"1.0\"?>" + one, false, "", true, false, false); }),
             typeof(ApplicationException), "The current node (xml) does not match the record definition (Test)");
-        TestLog.Eq("IgnoreXMLDeclarationAndNS True skips the declaration", "1:{a,,,}", TD.Show(Read("<?xml version=\"1.0\"?>\r\n" + one, true, "", true, false, false)));
-        TestLog.Eq("a default namespace is read without IgnoreXMLDeclarationAndNS", "1:{a,,,}",
+        TestLog.Eq("IgnoreXmlDeclarationAndNS True skips the declaration", "1:{a,,,}", TD.Show(Read("<?xml version=\"1.0\"?>\r\n" + one, true, "", true, false, false)));
+        TestLog.Eq("a default namespace is read without IgnoreXmlDeclarationAndNS", "1:{a,,,}",
             TD.Show(Read("<Test xmlns=\"urn:x\"><Attribute1>a</Attribute1></Test>", false, "", true, false, false)));
-        TestLog.Eq("IgnoreXMLDeclarationAndNS True removes xmlns:xsi and xsi: attributes", "1:{a,,,}",
+        TestLog.Eq("IgnoreXmlDeclarationAndNS True removes xmlns:xsi and xsi: attributes", "1:{a,,,}",
             TD.Show(Read("<Test xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:noNamespaceSchemaLocation=\"a.xsd\"><Attribute1>a</Attribute1></Test>", true, "", true, false, false)));
         TestLog.Throws("prefixed elements (p:Test) don't match the record, ApplicationException",
             XR.Throws(delegate { Read("<p:Test xmlns:p=\"urn:x\"><p:Attribute1>a</p:Attribute1></p:Test>", false, "", true, false, false); }),
             typeof(ApplicationException), "The current node (p:Test) does not match the record definition (Test)");
-        TestLog.Throws("prefixed elements with IgnoreXMLDeclarationAndNS: the prefix declaration is removed and the XML no longer loads",
+        TestLog.Throws("prefixed elements with IgnoreXmlDeclarationAndNS: the prefix declaration is removed and the XML no longer loads",
             XR.Throws(delegate { Read("<p:Test xmlns:p=\"urn:x\"><p:Attribute1>a</p:Attribute1></p:Test>", true, "", true, false, false); }),
-            typeof(ApplicationException), "Unable to load xml document - set the ShowXMLInLogs input to True for more details");
+            typeof(ApplicationException), "Unable to load xml document - set the ShowXmlInLogs input to True for more details");
 
         TestLog.Throws("a comment before the record with BypassComments False is taken as a record",
             XR.Throws(delegate { Read("<!-- c -->" + one, false, "", true, false, false); }),
@@ -182,15 +182,15 @@ public static class XmlToRecordListTests
 
     private static void InvalidXml()
     {
-        TestLog.Throws("malformed XML, ShowXMLInLogs False: generic message without the XML",
+        TestLog.Throws("malformed XML, ShowXmlInLogs False: generic message without the XML",
             XR.Throws(delegate { Read("<Test><Attribute1>a</Test>", false, "", true, false, false); }),
-            typeof(ApplicationException), "Unable to load xml document - set the ShowXMLInLogs input to True for more details");
+            typeof(ApplicationException), "Unable to load xml document - set the ShowXmlInLogs input to True for more details");
         Exception ex = XR.Throws(delegate { Read("<Test><Attribute1>a</Test>", false, "", true, false, true); });
-        TestLog.Throws("malformed XML, ShowXMLInLogs True: message has the XML", ex, typeof(ApplicationException), "Unable to load xml document: <Test><Attribute1>a</Test>");
-        TestLog.Check("malformed XML, ShowXMLInLogs True: the XmlException is the inner exception", ex != null && ex.InnerException is System.Xml.XmlException, TestLog.Describe(ex));
+        TestLog.Throws("malformed XML, ShowXmlInLogs True: message has the XML", ex, typeof(ApplicationException), "Unable to load xml document: <Test><Attribute1>a</Test>");
+        TestLog.Check("malformed XML, ShowXmlInLogs True: the XmlException is the inner exception", ex != null && ex.InnerException is System.Xml.XmlException, TestLog.Describe(ex));
         TestLog.Throws("empty XML: ApplicationException", XR.Throws(delegate { Read("", false, "", true, false, false); }),
-            typeof(ApplicationException), "Unable to load xml document - set the ShowXMLInLogs input to True for more details");
-        TestLog.Throws("XML null with IgnoreXMLDeclarationAndNS: ApplicationException", XR.Throws(delegate { Read(null, true, "", true, false, true); }),
+            typeof(ApplicationException), "Unable to load xml document - set the ShowXmlInLogs input to True for more details");
+        TestLog.Throws("XML null with IgnoreXmlDeclarationAndNS: ApplicationException", XR.Throws(delegate { Read(null, true, "", true, false, true); }),
             typeof(ApplicationException), "Unable to load xml document: ");
         TestLog.Throws("a root that isn't the record: ApplicationException naming both",
             XR.Throws(delegate { Read("<Other><Attribute1>a</Attribute1></Other>", false, "", true, false, false); }),
@@ -238,7 +238,7 @@ public static class XmlToRecordListTests
         RLOrderRecordList ign = new RLOrderRecordList();
         RLRecordXmlConfigRecordList ns = XR.Config(XR.Record("Order", null, "urn:po"));
         XR.Ext.MssXmlToRecordList(XR.ToXml(TD.Order(), ns, XR.Raw()), ign, ns, true, "", XR.Raw(), true, false, false);
-        TestLog.Eq("round trip, Namespace of the order, read with IgnoreXMLDeclarationAndNS", "1:{" + order + "}", TD.Show(ign));
+        TestLog.Eq("round trip, Namespace of the order, read with IgnoreXmlDeclarationAndNS", "1:{" + order + "}", TD.Show(ign));
 
         RLRecordXmlConfigRecordList blobless = TD.WithoutBlob();
         RLAllTypesRecordList all = new RLAllTypesRecordList();

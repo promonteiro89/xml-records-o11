@@ -57,7 +57,7 @@ before opening a pull request and paste the two totals lines into its descriptio
 | RecordToXmlTests | every basic type (Text, Integer, Long Integer, Decimal, Boolean, Date, Time, Date Time, Binary Data), platform defaults vs ExcludeIfNull False vs a zero-initialized config, escaping, nested record and list, Attr_ / Cont_ prefixes, structures, entities, a record with two structures, invalid inputs |
 | RecordListToXmlTests | lists with the platform defaults, AddRootNode, XML declaration, Indentation, empty list and invalid inputs |
 | ConfigTests | AttributeName, EffectiveName, Namespace, hierarchical keys (`Parent/Child`, three levels), RecordMode / RecordListMode Child and Sequence, ExcludeIfNull and NullableValue, XML declaration options, Indentation, duplicate config |
-| XmlToRecordListTests | reading every type, decimal culture, value errors, IgnoreXMLDeclarationAndNS, BypassRootRecordListNode, BypassComments, ShowXMLInLogs, the AttributePrefix input, invalid XML, round trips with each configuration |
+| XmlToRecordListTests | reading every type, decimal culture, value errors, IgnoreXmlDeclarationAndNS, BypassRootRecordListNode, BypassComments, ShowXmlInLogs, the AttributePrefix input, invalid XML, round trips with each configuration |
 | DateTimeTests | Date, Time and Date Time written and read: defaults, null date, before 1900, milliseconds, `Z` and offsets, whitespace, TypeDateTimeFormat / TypeDateFormat / TypeTimeFormat, error messages |
 | CultureTests | the same date and number checks with the thread culture pt-PT, fi-FI and th-TH |
 
