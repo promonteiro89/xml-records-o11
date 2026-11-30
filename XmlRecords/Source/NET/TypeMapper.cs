@@ -287,8 +287,6 @@ namespace OutSystems.NssXmlRecords
             public string OutputFormat;
             public string Description;
 
-            // A configured value ('|' separated, entries trimmed, empty entries dropped) replaces the defaults;
-            // its first entry is the output format and its entries are echoed literally in error messages.
             // Splits at '|', except inside a quoted literal ('...' or "...") or after a backslash, where
             // a .NET custom format takes the character as text (as 1.6.17 did for the whole setting).
             private static List<string> SplitFormats(string configured)
@@ -299,7 +297,11 @@ namespace OutSystems.NssXmlRecords
                 for (int i = 0; i < configured.Length; i++)
                 {
                     char c = configured[i];
-                    if (quote != '\0') { if (c == quote) quote = '\0'; current.Append(c); }
+                    if (quote != '\0')
+                    {
+                        if (c == '\\' && i + 1 < configured.Length) current.Append(c).Append(configured[++i]);
+                        else { if (c == quote) quote = '\0'; current.Append(c); }
+                    }
                     else if (c == '\'' || c == '"') { quote = c; current.Append(c); }
                     else if (c == '\\' && i + 1 < configured.Length) { current.Append(c).Append(configured[++i]); }
                     else if (c == '|') { parts.Add(current.ToString()); current.Length = 0; }
@@ -309,6 +311,8 @@ namespace OutSystems.NssXmlRecords
                 return parts;
             }
 
+            // A configured value ('|' separated, entries trimmed, empty entries dropped) replaces the defaults;
+            // its first entry is the output format and its entries are echoed literally in error messages.
             public static FormatList Create(string configured, string[] defaults, string defaultOutput, string defaultDescription)
             {
                 string[] formats = string.IsNullOrWhiteSpace(configured)

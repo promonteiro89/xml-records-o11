@@ -28,14 +28,14 @@ namespace OutSystems.NssXmlRecords
             attributesConfig.StartIteration();
             try
             {
-            while (!attributesConfig.Eof)
-            {
-                _config.Add(
-                      attributesConfig.CurrentRec.ssSTAttributeXmlConfig.ssName,
-                      attributesConfig.CurrentRec.ssSTAttributeXmlConfig);
+                while (!attributesConfig.Eof)
+                {
+                    _config.Add(
+                          attributesConfig.CurrentRec.ssSTAttributeXmlConfig.ssName,
+                          attributesConfig.CurrentRec.ssSTAttributeXmlConfig);
 
-                attributesConfig.Advance();
-            }
+                    attributesConfig.Advance();
+                }
             }
             finally
             {
