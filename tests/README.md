@@ -66,6 +66,7 @@ before opening a pull request and paste the two totals lines into its descriptio
 | GeneratedShapeTests | record types in the shapes Service Studio generates: an entity with private `_ss` fields in an aggregate's record, an entity-typed variable and list, a Text List attribute |
 | Hotfix201Tests | the 2.0.1 fixes: quoted `\|` in date formats, deep XML, attribute-only records, cultures and nulls, lists left iterating, XML attributes named like a nested record |
 | Backlog21Tests | confirmed defects of the 2.1 backlog that no other suite checks: nested lookups, content, blank values, NullableValue (all registered Open) |
+| ValuesAndConfigTests | the RecordXmlConfig lookup (longest-suffix keys, names with spaces or `/`, duplicate entries), Decimal group separators per TypeDecimalCulture, Binary Data as base64 |
 
 `TestHarness.cs` holds the reporter (`TestLog`), the action helpers (`XR`) and `Main`; `TestData.cs` the
 sample records and readers; `TestRecordTypes.cs` test-only record types written like Integration

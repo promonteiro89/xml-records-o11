@@ -73,8 +73,8 @@ public static class ConfigTests
         foreach (string key in new string[] { "Level3", "Level2/Level3", "Level1/Level2/Level3", "Level1/Level3" })
         {
             RLRecordXmlConfigRecordList cfg = XR.Config(XR.Record(key, null, null, XR.Attr("Name", "Renamed")));
-            // KI-07: "Level2/Level3" is never tried for the third level: the lookup drops the middle level
-            // first ("Level1/Level3") and then falls back to "Level3"
+            // KI-07: "Level2/Level3" was never tried for the third level: the lookup dropped the middle level
+            // first ("Level1/Level3") and then fell back to "Level3"
             TestLog.Eq("three levels, key \"" + key + "\" configures the innermost record",
                 "<Level1><Name>one</Name><Child><Level2><Name>two</Name><Child><Level3><Renamed>three</Renamed></Level3></Child></Level2></Child></Level1>",
                 XR.ToXml(TD.Levels(), cfg, XR.Zero()));
@@ -232,13 +232,12 @@ public static class ConfigTests
 
     private static void InvalidConfig()
     {
-        // KI-66 (BUG-13): a duplicate gives the raw ArgumentException of a .NET dictionary. Agreed: an
-        // ApplicationException that names the RecordName or the attribute.
+        // KI-51: a duplicate was Dictionary.Add's ArgumentException "An item with the same key has already been added"
         TestLog.Throws("the same RecordName twice: ApplicationException naming the RecordName",
             XR.Throws(delegate { XR.ToXml(TD.Order(), XR.Config(XR.Record("Order", null, null), XR.Record("Order", null, null)), XR.Raw()); }),
-            typeof(ApplicationException), "Order");
+            typeof(ApplicationException), "XmlConfig has more than one RecordXmlConfig with RecordName 'Order'");
         TestLog.Throws("the same attribute Name twice in a record: ApplicationException naming the attribute",
             XR.Throws(delegate { XR.ToXml(TD.Order(), XR.Config(XR.Record("Order", null, null, XR.Attr("Number"), XR.Attr("Number"))), XR.Raw()); }),
-            typeof(ApplicationException), "Number");
+            typeof(ApplicationException), "The RecordXmlConfig with RecordName 'Order' has more than one AttributeXmlConfig with Name 'Number'");
     }
 }

@@ -46,6 +46,11 @@ namespace OutSystems.NssXmlRecords
             {
                 return SecurityElement.Escape(((Decimal)value).ToString(new CultureInfo(_decimalCulture)));
             }
+            else if (value is byte[])
+            {
+                // xs:base64Binary; an empty Binary Data is empty text
+                return Convert.ToBase64String((byte[])value);
+            }
             else
             {
                 return SecurityElement.Escape(value.ToString());
@@ -64,7 +69,7 @@ namespace OutSystems.NssXmlRecords
             }
             else if (t == typeof(Decimal))
             {
-                return Decimal.Parse(value, new CultureInfo(_decimalCulture));
+                return ParseDecimal(value);
             }
             else if (t == typeof(Boolean))
             {
@@ -79,10 +84,105 @@ namespace OutSystems.NssXmlRecords
             {
                 return _dateTimeConverter.FromXml(value);
             }
+            else if (t == typeof(byte[]))
+            {
+                // xs:base64Binary (whitespace between the characters is allowed)
+                return Convert.FromBase64String(value);
+            }
             else
             {
                 throw new NotSupportedException("Not able to deserialize type " + t.ToString());
             }
+        }
+
+        // Reads a Decimal with TypeDecimalCulture. Group separators are accepted only where the culture's group
+        // sizes put them (en-US: 1,234,567.5), so "2,5" or "1,2345" is an error and not 25 or 12345.
+        private decimal ParseDecimal(string value)
+        {
+            CultureInfo culture = new CultureInfo(_decimalCulture);
+            decimal result;
+            if (Decimal.TryParse(value, NumberStyles.Number & ~NumberStyles.AllowThousands, culture, out result))
+                return result;
+
+            NumberFormatInfo nfi = culture.NumberFormat;
+            bool wellGrouped;
+            if (HasGroupSeparator(value, nfi, out wellGrouped) && !wellGrouped)
+                throw new FormatException("The Decimal value has a group separator '" + nfi.NumberGroupSeparator
+                    + "' where TypeDecimalCulture " + culture.Name + " doesn't put one: digits are grouped by "
+                    + string.Join(", ", nfi.NumberGroupSizes.Select(n => n.ToString(CultureInfo.InvariantCulture)))
+                    + " before the decimal separator '" + nfi.NumberDecimalSeparator + "'.");
+
+            return Decimal.Parse(value, NumberStyles.Number, culture);
+        }
+
+        // Whether the text has a group separator and, if so, whether every one of them is where the culture's
+        // group sizes put it: only in the integer part, the last group of NumberGroupSizes[0] digits, the one
+        // before it of NumberGroupSizes[1], and so on (the last size repeats; 0 means no more groups).
+        private static bool HasGroupSeparator(string value, NumberFormatInfo nfi, out bool wellGrouped)
+        {
+            wellGrouped = true;
+            string group = nfi.NumberGroupSeparator;
+            string point = nfi.NumberDecimalSeparator;
+            if (string.IsNullOrEmpty(group) || group == point)
+                return false;
+            // .NET also takes a space for a no-break space group separator
+            string text = group == "\u00A0" ? value.Replace(' ', '\u00A0') : value;
+            text = TrimNumberWhite(text);
+            if (text.IndexOf(group, StringComparison.Ordinal) < 0)
+                return false;
+
+            foreach (string sign in new string[] { nfi.NegativeSign, nfi.PositiveSign })
+            {
+                if (string.IsNullOrEmpty(sign)) continue;
+                if (text.StartsWith(sign, StringComparison.Ordinal)) { text = TrimNumberWhite(text.Substring(sign.Length)); break; }
+                if (text.EndsWith(sign, StringComparison.Ordinal)) { text = TrimNumberWhite(text.Substring(0, text.Length - sign.Length)); break; }
+            }
+
+            string integerPart = text;
+            int pointAt = string.IsNullOrEmpty(point) ? -1 : text.IndexOf(point, StringComparison.Ordinal);
+            if (pointAt >= 0)
+            {
+                integerPart = text.Substring(0, pointAt);
+                if (text.IndexOf(group, pointAt + point.Length, StringComparison.Ordinal) >= 0)
+                {
+                    wellGrouped = false;
+                    return true;
+                }
+            }
+            // anything else than digits is left to Decimal.Parse's own error
+            if (!AllDigits(integerPart.Replace(group, "")))
+                return true;
+
+            string[] groups = integerPart.Split(new string[] { group }, StringSplitOptions.None);
+            int[] sizes = nfi.NumberGroupSizes;
+            int sizeIndex = 0;
+            for (int i = groups.Length - 1; i >= 0; i--)
+            {
+                int size = sizes.Length == 0 ? 0 : sizes[Math.Min(sizeIndex, sizes.Length - 1)];
+                sizeIndex++;
+                string digits = groups[i];
+                bool ok = i == 0
+                    ? digits.Length > 0 && (size == 0 || digits.Length <= size)
+                    : size > 0 && digits.Length == size;
+                if (!ok)
+                {
+                    wellGrouped = false;
+                    return true;
+                }
+            }
+            return true;
+        }
+
+        private static string TrimNumberWhite(string text)
+        {
+            return text.Trim(' ', '\t', '\n', '\v', '\f', '\r');
+        }
+
+        private static bool AllDigits(string text)
+        {
+            foreach (char c in text)
+                if (c < '0' || c > '9') return false;
+            return true;
         }
 
         // XML written by an earlier version on a server whose culture has U+2212 as its negative sign
