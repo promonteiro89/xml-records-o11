@@ -32,8 +32,8 @@ namespace OutSystems.NssXmlRecords
         }
         /// <summary>
         /// The text a basic value is written as, not yet escaped for XML (the writer escapes it for where
-        /// it goes: element text or an XML attribute). Binary Data is base64 (BUG-23); lists of a basic
-        /// type get their own text in the writer (BUG-24).
+        /// it goes: element text or an XML attribute). Binary Data is base64 (BUG-23). A list of a basic type
+        /// is written item by item, each with this text (BUG-24).
         /// </summary>
         public string ValueText(object value)
         {
@@ -188,6 +188,43 @@ namespace OutSystems.NssXmlRecords
         private static string AsciiMinus(string value)
         {
             return value.IndexOf('\u2212') < 0 ? value : value.Replace('\u2212', '-');
+        }
+
+        /// <summary>
+        /// The item type of a list of a basic type (a Text List: the platform's BasicTypeList&lt;string&gt;), or
+        /// null for any other type. Such a list is an OSList&lt;T&gt; but not a RecordList.
+        /// </summary>
+        public static Type BasicListItemType(Type t)
+        {
+            if (typeof(RecordList).IsAssignableFrom(t) || !typeof(IOSList).IsAssignableFrom(t))
+                return null;
+            for (Type b = t; b != null; b = b.BaseType)
+            {
+                if (b.IsGenericType && b.GetGenericTypeDefinition() == typeof(OSList<>))
+                {
+                    Type item = b.GetGenericArguments()[0];
+                    return IsBasicType(item) ? item : null;
+                }
+            }
+            return null;
+        }
+
+        private static bool IsBasicType(Type t)
+        {
+            return t == typeof(string) || t == typeof(int) || t == typeof(long) || t == typeof(decimal)
+                || t == typeof(bool) || t == typeof(DateTime) || t == typeof(byte[]);
+        }
+
+        /// <summary>
+        /// The value of a list item read blank: what the platform gives a new item of a basic-type list (an
+        /// empty Text, the null date 1900-01-01, zero, False), and empty Binary Data.
+        /// </summary>
+        public static object DefaultItem(Type t)
+        {
+            if (t == typeof(string)) return string.Empty;
+            if (t == typeof(DateTime)) return XmlDateTimeConverter.NullDate;
+            if (t == typeof(byte[])) return new byte[0];
+            return Activator.CreateInstance(t);
         }
 
         public IRecord GetEmptyRecord(RecordList rl)

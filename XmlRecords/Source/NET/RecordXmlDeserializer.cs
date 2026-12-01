@@ -111,6 +111,10 @@ namespace OutSystems.NssXmlRecords
         // | (in this order)              | 3. No own element: the child elements of `node` named after the item   |
         // |                              |    (items without a wrapper), unless RecordListMode is Child and the   |
         // |                              |    item's name is the element of another attribute of the record.      |
+        // | List of a basic type (a Text | RecordListMode Child: every child element of its own element (the      |
+        // | List)                        | first child element with the name), whatever its name. Sequence: every |
+        // |                              | child element of `node` with the name. Each item is the element's text;|
+        // |                              | a blank one is the item type's default. No item: the list stays empty  |
         //
         // Named after the record or the item: its EffectiveName, or without one its name; the record of an
         // entity-typed variable or list (EN<Name>EntityRecord) by <Name>EntityRecord or by <Name>.
@@ -134,13 +138,14 @@ namespace OutSystems.NssXmlRecords
             {
                 bool isRecordList = typeof(RecordList).IsAssignableFrom(curField.FieldType);
                 bool isRecord = curField.FieldType.GetInterface("IRecord") != null;
+                Type itemType = TypeMapper.BasicListItemType(curField.FieldType);
 
                 string attName = AttributeName(curField);
                 string tagName = config.AttributeName(attName);
 
                 // a record or list named with the AttributePrefix or the ContentPrefix is not read (the
                 // prefixes have a meaning for basic attributes only)
-                if ((isRecord || isRecordList) && (IsContent(config, tagName) || IsXmlAttribute(config, tagName)))
+                if ((isRecord || isRecordList || itemType != null) && (IsContent(config, tagName) || IsXmlAttribute(config, tagName)))
                     continue;
                 if (isRecord)
                 {
@@ -150,6 +155,11 @@ namespace OutSystems.NssXmlRecords
                 if (isRecordList)
                 {
                     LoadNestedList(structValue, curField, node, config, shape, attName, tagName, hierarchy);
+                    continue;
+                }
+                if (itemType != null)
+                {
+                    LoadBasicList(structValue, curField, itemType, node, config, attName, tagName);
                     continue;
                 }
 
@@ -269,6 +279,48 @@ namespace OutSystems.NssXmlRecords
             this.Deserialize(childNames.ChildElements(node, _localNames), rlValue, hierarchy, true);
         }
 
+        // A list of a basic type (a Text List; see the table above LoadRecord). The list read replaces the
+        // attribute's; with no item it keeps its default.
+        private void LoadBasicList(ISimpleRecord structValue, FieldInfo curField, Type itemType, XmlNode node, XmlSerializerAttributeConfig config,
+            string attName, string tagName)
+        {
+            List<XmlNode> items;
+            if (config.RecordListMode(attName) == ERecordListMode.Child)
+            {
+                XmlNode elem = XmlNames.FirstChild(node, tagName, _localNames);
+                if (elem == null)
+                    return;
+                items = XmlNames.ChildElements(elem);
+            }
+            else
+                items = XmlNames.ChildElements(node, tagName, _localNames);
+            if (items.Count == 0)
+                return;
+
+            IOSList list = (IOSList)Activator.CreateInstance(curField.FieldType);
+            for (int i = 0; i < items.Count; i++)
+            {
+                string textVal = TextOf(items[i]);
+                object val;
+                if (IsBlank(textVal, itemType))
+                    val = TypeMapper.DefaultItem(itemType);
+                else
+                {
+                    string element = attName + ", item " + (i + 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                    try {
+                        val = _config.TypeMapper.StringToType(textVal, itemType);
+                    } catch (Exception ex) {
+                        if (!_showValues)
+                            throw new ApplicationException("Unable to convert xml value to structure type. Element: " + element + "; Type: " + TypeName(itemType)
+                                + " - set the ShowXmlInLogs input to True for more details");
+                        throw new ApplicationException("Unable to convert xml value to structure type. Element: " + element + "; Value: " + XmlDateTimeConverter.EchoValue(textVal) + "; Error:" + ex.Message, ex);
+                    }
+                }
+                list.Insert(val, list.Length);
+            }
+            curField.SetValue(structValue, list);
+        }
+
         // The names a record's element can have (see the table above LoadRecord)
         private RecordNames Names(string recName, XmlSerializerAttributeConfig config)
         {
@@ -348,7 +400,8 @@ namespace OutSystems.NssXmlRecords
             RecordShape shape = new RecordShape();
             foreach (FieldInfo curField in Fields(structValue))
             {
-                bool nested = typeof(RecordList).IsAssignableFrom(curField.FieldType) || curField.FieldType.GetInterface("IRecord") != null;
+                bool nested = typeof(RecordList).IsAssignableFrom(curField.FieldType) || curField.FieldType.GetInterface("IRecord") != null
+                    || TypeMapper.BasicListItemType(curField.FieldType) != null;
                 string tagName = config.AttributeName(AttributeName(curField));
                 if (IsContent(config, tagName))
                 {
@@ -550,6 +603,18 @@ namespace OutSystems.NssXmlRecords
                 }
             }
             return more == null ? text : more.ToString();
+        }
+
+        // The child elements, in document order
+        internal static List<XmlNode> ChildElements(XmlNode node)
+        {
+            List<XmlNode> elements = new List<XmlNode>();
+            for (XmlNode child = node.FirstChild; child != null; child = child.NextSibling)
+            {
+                if (child.NodeType == XmlNodeType.Element)
+                    elements.Add(child);
+            }
+            return elements;
         }
 
         // The child elements with the name, in document order

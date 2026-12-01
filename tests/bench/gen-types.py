@@ -23,7 +23,8 @@ BASIC = {
     "DateTime": ("DateTime", "new DateTime(1900, 1, 1, 0, 0, 0)", "ReadDateTime", "DateTime"),
 }
 
-# name -> [(attribute, kind)]; kind is a BASIC key, "Record:<Name>" or "List:<Name>"
+# name -> [(attribute, kind)]; kind is a BASIC key, "Record:<Name>", "List:<Name>" or "BasicList:<BASIC key>"
+# (a list of a basic type, e.g. a Text List: the platform's BasicTypeList<string>)
 SCHEMA = [
     ("BenchAddress", "A postal address.", [
         ("Street", "Text"), ("City", "Text"), ("PostalCode", "Text"), ("Country", "Text"),
@@ -72,13 +73,15 @@ def cs_type(kind):
         return "RC" + kind[7:] + "Record"
     if kind.startswith("List:"):
         return "RL" + kind[5:] + "RecordList"
+    if kind.startswith("BasicList:"):
+        return "BasicTypeList<" + BASIC[kind[10:]][0] + ">"
     return BASIC[kind][0]
 
 
 def default(kind):
     if kind.startswith("Record:"):
         return "new " + cs_type(kind) + "(null)"
-    if kind.startswith("List:"):
+    if kind.startswith("List:") or kind.startswith("BasicList:"):
         return "new " + cs_type(kind) + "()"
     return BASIC[kind][1]
 
@@ -88,7 +91,7 @@ def is_record(kind):
 
 
 def is_list(kind):
-    return kind.startswith("List:")
+    return kind.startswith("List:") or kind.startswith("BasicList:")
 
 
 def structure(name, description, attrs):
