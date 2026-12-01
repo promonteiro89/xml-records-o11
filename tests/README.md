@@ -64,7 +64,7 @@ before opening a pull request and paste the two totals lines into its descriptio
 | ReaderLookupTests | where XmlToRecordList reads each attribute from (the table below): nested records and lists from their own element, list items, unwrapping by RecordMode, content (Cont_), records that hold only text, blank values |
 | DateTimeTests | Date, Time and Date Time written and read: defaults, null date, before 1900, milliseconds, `Z` and offsets, whitespace, TypeDateTimeFormat / TypeDateFormat / TypeTimeFormat, the README's rules (DateTime, Date, Time lists tried in that order; at most 7 fraction digits; a value cut after 100 characters in an error), error messages |
 | CultureTests | the same date and number checks with the thread culture pt-PT, fi-FI and th-TH |
-| GeneratedShapeTests | record types in the shapes Service Studio generates: an entity with private `_ss` fields in an aggregate's record, an entity-typed variable and list, a Text List attribute |
+| GeneratedShapeTests | record types in the shapes Service Studio generates: an entity with private `_ss` fields in an aggregate's record, an entity-typed variable and list (read and configured by the entity's name too), structure attributes of the entity's type, a Text List attribute |
 | Hotfix201Tests | the 2.0.1 fixes: quoted `\|` in date formats, deep XML, attribute-only records, cultures and nulls, lists left iterating, XML attributes named like a nested record |
 | Backlog21Tests | confirmed defects of the 2.1 backlog that no other suite checks: nested lookups, content, blank values, NullableValue (all registered Open) |
 | ValuesAndConfigTests | the RecordXmlConfig lookup (longest-suffix keys, names with spaces or `/`, duplicate entries), Decimal group separators per TypeDecimalCulture, Binary Data as base64 |
@@ -78,7 +78,8 @@ constructor): AllTypes, Customer, OrderLine, Order (nested record and list, `Att
 Address and Person, Shop and MixedNote for the read-path checks. Product has public fields, which Service
 Studio doesn't generate; the entity Invoice is in the generated shape (`ENInvoiceEntityRecord` with private
 `_ss` fields behind properties, `RCInvoiceRecord`, `RLInvoiceRecordList` and the entity-typed `RLInvoiceList`),
-and Tagged has a Text List attribute (`BasicTypeList<string>`). The extension's own `Test` and
+Ledger has attributes of the entity's type (`ENInvoiceEntityRecord`, `RLInvoiceList`), and Tagged has a Text List
+attribute (`BasicTypeList<string>`). The extension's own `Test` and
 `TestHierarchical` structures are used too.
 
 ## How XmlToRecordList finds values
@@ -96,6 +97,11 @@ by local name); the config of a record is looked up under the same key the write
 | Record | only its own element, the first child element with the name; without one the record keeps its default. The element is unwrapped (the record is read from the element inside it) when RecordMode is Child and it holds one child element named after the record (its EffectiveName); in Sequence mode only if it also has no XML attributes and no text and the record has no attribute with that name |
 | List | 1. its own element, the first child element with the name: the items are its child elements named after the item. 2. If its own element holds no item: each child element with the list's name that holds a value of the item (an element or XML attribute the item reads, or text) is an item, so a wrapper with only a comment or unknown elements gives no item. 3. With no own element: the child elements named after the item (items without a wrapper), except in Child mode when that name is the element of another attribute of the record |
 | Record or list whose name starts with the AttributePrefix or the ContentPrefix | not read |
+
+A record or list item is named after its EffectiveName, or without one after its structure or entity. The
+record of an entity-typed variable or list (`ENInvoiceEntityRecord`) has two names: `InvoiceEntityRecord`,
+which `RecordToXml` writes until 3.0, and the entity's `Invoice`. Both are read, and a RecordName with either
+applies (the first when both fit equally).
 
 A value is blank when it is empty or, for any type but Text, only white space; a blank value keeps the
 attribute's default. Nothing is read from the parent of a record's element.

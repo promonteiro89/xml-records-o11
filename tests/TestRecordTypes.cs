@@ -8,7 +8,8 @@
 // RLInvoiceRecordList and RLInvoiceList are the shape it does generate for an entity (as in a module's
 // Entities.EN<Name>EntityRecord.cs: private _ss fields behind properties that set ChangedAttributes), and
 // STTaggedStructure has a Text List attribute (the platform's BasicTypeList<string>). Part, Assembly, Address,
-// Person, Shop and MixedNote come from tests/bench/gen-types.py's functions with their own schema.
+// Person, Shop and MixedNote come from tests/bench/gen-types.py's functions with their own schema, and so does
+// Ledger, whose Main and Invoices attributes are the bare entity record (ENInvoiceEntityRecord, RLInvoiceList).
 
 using System;
 using System.Collections;
@@ -9024,5 +9025,512 @@ namespace XmlRecordsTestTypes {
 
 
 	} // RLMixedNoteRecordList
+
+	/// <summary>
+	/// Structure <code>STLedgerStructure</code> that represents the Service Studio structure
+	///  <code>Ledger</code> <p> Description: An entity-typed record attribute (Main: Invoice) and an entity-typed list attribute (Invoices: Invoice List), each holding the entity record itself (ENInvoiceEntityRecord).</p>
+	/// </summary>
+	[Serializable()]
+	public partial struct STLedgerStructure: ISerializable, ITypedRecord<STLedgerStructure>, ISimpleRecord {
+		internal static readonly GlobalObjectKey IdLabel = GlobalObjectKey.Parse("VCaIinWqqPnz_KA+hvtnNg*LJR2iuNKCybwbFlBm4cNiQ");
+		internal static readonly GlobalObjectKey IdMain = GlobalObjectKey.Parse("VCaIinWqqPnz_KA+hvtnNg*ERZbnK6kJ2TrXSYt51wdew");
+		internal static readonly GlobalObjectKey IdInvoices = GlobalObjectKey.Parse("VCaIinWqqPnz_KA+hvtnNg*pTJJIBiKINsllqX008TIuQ");
+
+		public static void EnsureInitialized() {}
+		[System.Xml.Serialization.XmlElement("Label")]
+		public string ssLabel;
+
+		[System.Xml.Serialization.XmlElement("Main")]
+		public ENInvoiceEntityRecord ssMain;
+
+		[System.Xml.Serialization.XmlElement("Invoices")]
+		public RLInvoiceList ssInvoices;
+
+
+		public BitArray OptimizedAttributes;
+
+		public STLedgerStructure(params string[] dummy) {
+			OptimizedAttributes = null;
+			ssLabel = "";
+			ssMain = new ENInvoiceEntityRecord(null);
+			ssInvoices = new RLInvoiceList();
+		}
+
+		public BitArray[] GetDefaultOptimizedValues() {
+			BitArray[] all = new BitArray[1];
+			all[0] = null;
+			return all;
+		}
+
+		public BitArray[] AllOptimizedAttributes {
+			set {
+				if (value == null) {
+				} else {
+					ssMain.OptimizedAttributes = value[0];
+				}
+			}
+			get {
+				BitArray[] all = new BitArray[1];
+				all[0] = null;
+				return all;
+			}
+		}
+
+		/// <summary>
+		/// Read a record from database
+		/// </summary>
+		/// <param name="r"> Data base reader</param>
+		/// <param name="index"> index</param>
+		public void Read(IDataReader r, ref int index) {
+			ssLabel = r.ReadText(index++, "Ledger.Label", "");
+		}
+		/// <summary>
+		/// Read from database
+		/// </summary>
+		/// <param name="r"> Data reader</param>
+		public void ReadDB(IDataReader r) {
+			int index = 0;
+			Read(r, ref index);
+		}
+
+		/// <summary>
+		/// Read from record
+		/// </summary>
+		/// <param name="r"> Record</param>
+		public void ReadIM(STLedgerStructure r) {
+			this = r;
+		}
+
+
+		public static bool operator == (STLedgerStructure a, STLedgerStructure b) {
+			if (a.ssLabel != b.ssLabel) return false;
+			if (a.ssMain != b.ssMain) return false;
+			if (a.ssInvoices != b.ssInvoices) return false;
+			return true;
+		}
+
+		public static bool operator != (STLedgerStructure a, STLedgerStructure b) {
+			return !(a==b);
+		}
+
+		public override bool Equals(object o) {
+			if (o.GetType() != typeof(STLedgerStructure)) return false;
+			return (this == (STLedgerStructure) o);
+		}
+
+		public override int GetHashCode() {
+			try {
+				return base.GetHashCode()
+				^ ssLabel.GetHashCode()
+				^ ssMain.GetHashCode()
+				^ ssInvoices.GetHashCode()
+				;
+			} catch {
+				return base.GetHashCode();
+			}
+		}
+
+		public void GetObjectData(SerializationInfo info, StreamingContext context) {
+			Type objInfo = this.GetType();
+			FieldInfo[] fields;
+			fields = objInfo.GetFields(BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			for (int i = 0; i < fields.Length; i++)
+			if (fields[i] .FieldType.IsSerializable)
+			info.AddValue(fields[i] .Name, fields[i] .GetValue(this));
+		}
+
+		public STLedgerStructure(SerializationInfo info, StreamingContext context) {
+			OptimizedAttributes = null;
+			ssLabel = "";
+			ssMain = new ENInvoiceEntityRecord(null);
+			ssInvoices = new RLInvoiceList();
+			Type objInfo = this.GetType();
+			FieldInfo fieldInfo = null;
+			fieldInfo = objInfo.GetField("ssLabel", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			if (fieldInfo == null) {
+				throw new Exception("The field named 'ssLabel' was not found.");
+			}
+			if (fieldInfo.FieldType.IsSerializable) {
+				ssLabel = (string) info.GetValue(fieldInfo.Name, fieldInfo.FieldType);
+			}
+			fieldInfo = objInfo.GetField("ssMain", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			if (fieldInfo == null) {
+				throw new Exception("The field named 'ssMain' was not found.");
+			}
+			if (fieldInfo.FieldType.IsSerializable) {
+				ssMain = (ENInvoiceEntityRecord) info.GetValue(fieldInfo.Name, fieldInfo.FieldType);
+			}
+			fieldInfo = objInfo.GetField("ssInvoices", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			if (fieldInfo == null) {
+				throw new Exception("The field named 'ssInvoices' was not found.");
+			}
+			if (fieldInfo.FieldType.IsSerializable) {
+				ssInvoices = (RLInvoiceList) info.GetValue(fieldInfo.Name, fieldInfo.FieldType);
+			}
+		}
+
+		public void RecursiveReset() {
+			ssMain.RecursiveReset();
+			ssInvoices.RecursiveReset();
+		}
+
+		public void InternalRecursiveSave() {
+			ssMain.InternalRecursiveSave();
+			ssInvoices.InternalRecursiveSave();
+		}
+
+
+		public STLedgerStructure Duplicate() {
+			STLedgerStructure t;
+			t.ssLabel = this.ssLabel;
+			t.ssMain = (ENInvoiceEntityRecord) this.ssMain.Duplicate();
+			t.ssInvoices = (RLInvoiceList) this.ssInvoices.Duplicate();
+			t.OptimizedAttributes = null;
+			return t;
+		}
+
+		IRecord IRecord.Duplicate() {
+			return Duplicate();
+		}
+
+		public void ToXml(Object parent, System.Xml.XmlElement baseElem, String fieldName, int detailLevel) {
+			System.Xml.XmlElement recordElem = VarValue.AppendChild(baseElem, "Structure");
+			if (fieldName != null) {
+				VarValue.AppendAttribute(recordElem, "debug.field", fieldName);
+				fieldName = fieldName.ToLowerInvariant();
+			}
+			if (detailLevel > 0) {
+				if (!VarValue.FieldIsOptimized(parent, fieldName + ".Label")) VarValue.AppendAttribute(recordElem, "Label", ssLabel, detailLevel, TypeKind.Text); else VarValue.AppendOptimizedAttribute(recordElem, "Label");
+				ssMain.ToXml(this, recordElem, "Main", detailLevel - 1);
+				ssInvoices.ToXml(this, recordElem, "Invoices", detailLevel - 1);
+			} else {
+				VarValue.AppendDeferredEvaluationElement(recordElem);
+			}
+		}
+
+		public void EvaluateFields(VarValue variable, Object parent, String baseName, String fields) {
+			String head = VarValue.GetHead(fields);
+			String tail = VarValue.GetTail(fields);
+			variable.Found = false;
+			if (head == "label") {
+				if (!VarValue.FieldIsOptimized(parent, baseName + ".Label")) variable.Value = ssLabel; else variable.Optimized = true;
+			} else if (head == "main") {
+				if (!VarValue.FieldIsOptimized(parent, baseName + ".Main")) variable.Value = ssMain; else variable.Optimized = true;
+				variable.SetFieldName("main");
+			} else if (head == "invoices") {
+				if (!VarValue.FieldIsOptimized(parent, baseName + ".Invoices")) variable.Value = ssInvoices; else variable.Optimized = true;
+				variable.SetFieldName("invoices");
+			}
+			if (variable.Found && tail != null) variable.EvaluateFields(this, head, tail);
+		}
+
+		public bool ChangedAttributeGet(GlobalObjectKey key) {
+			throw new Exception("Method not Supported");
+		}
+
+		public bool OptimizedAttributeGet(GlobalObjectKey key) {
+			throw new Exception("Method not Supported");
+		}
+
+		public object AttributeGet(GlobalObjectKey key) {
+			if (key == IdLabel) {
+				return ssLabel;
+			} else if (key == IdMain) {
+				return ssMain;
+			} else if (key == IdInvoices) {
+				return ssInvoices;
+			} else {
+				throw new Exception("Invalid key");
+			}
+		}
+		public void FillFromOther(IRecord other) {
+			if (other == null) return;
+			ssLabel = (string) other.AttributeGet(IdLabel);
+			ssMain.FillFromOther((IRecord) other.AttributeGet(IdMain));
+			ssInvoices = new RLInvoiceList();
+			ssInvoices.FillFromOther((IOSList) other.AttributeGet(IdInvoices));
+		}
+		public bool IsDefault() {
+			STLedgerStructure defaultStruct = new STLedgerStructure(null);
+			if (this.ssLabel != defaultStruct.ssLabel) return false;
+			if (this.ssMain != defaultStruct.ssMain) return false;
+			if (this.ssInvoices != null && this.ssInvoices.Length != 0) return false;
+			return true;
+		}
+	} // STLedgerStructure
+
+	/// <summary>
+	/// Structure <code>RCLedgerRecord</code>
+	/// </summary>
+	[Serializable()]
+	public partial struct RCLedgerRecord: ISerializable, ITypedRecord<RCLedgerRecord> {
+		internal static readonly GlobalObjectKey IdLedger = GlobalObjectKey.Parse("VCaIinWqqPnz_KA+hvtnNg*YJkG6Dv4eCFEjXZJfxaRYQ");
+
+		public static void EnsureInitialized() {}
+		[System.Xml.Serialization.XmlElement("Ledger")]
+		public STLedgerStructure ssSTLedger;
+
+
+		public static implicit operator STLedgerStructure(RCLedgerRecord r) {
+			return r.ssSTLedger;
+		}
+
+		public static implicit operator RCLedgerRecord(STLedgerStructure r) {
+			RCLedgerRecord res = new RCLedgerRecord(null);
+			res.ssSTLedger = r;
+			return res;
+		}
+
+		public BitArray OptimizedAttributes;
+
+		public RCLedgerRecord(params string[] dummy) {
+			OptimizedAttributes = null;
+			ssSTLedger = new STLedgerStructure(null);
+		}
+
+		public BitArray[] GetDefaultOptimizedValues() {
+			BitArray[] all = new BitArray[1];
+			all[0] = null;
+			return all;
+		}
+
+		public BitArray[] AllOptimizedAttributes {
+			set {
+				if (value == null) {
+				} else {
+					ssSTLedger.OptimizedAttributes = value[0];
+				}
+			}
+			get {
+				BitArray[] all = new BitArray[1];
+				all[0] = null;
+				return all;
+			}
+		}
+
+		/// <summary>
+		/// Read a record from database
+		/// </summary>
+		/// <param name="r"> Data base reader</param>
+		/// <param name="index"> index</param>
+		public void Read(IDataReader r, ref int index) {
+			ssSTLedger.Read(r, ref index);
+		}
+		/// <summary>
+		/// Read from database
+		/// </summary>
+		/// <param name="r"> Data reader</param>
+		public void ReadDB(IDataReader r) {
+			int index = 0;
+			Read(r, ref index);
+		}
+
+		/// <summary>
+		/// Read from record
+		/// </summary>
+		/// <param name="r"> Record</param>
+		public void ReadIM(RCLedgerRecord r) {
+			this = r;
+		}
+
+
+		public static bool operator == (RCLedgerRecord a, RCLedgerRecord b) {
+			if (a.ssSTLedger != b.ssSTLedger) return false;
+			return true;
+		}
+
+		public static bool operator != (RCLedgerRecord a, RCLedgerRecord b) {
+			return !(a==b);
+		}
+
+		public override bool Equals(object o) {
+			if (o.GetType() != typeof(RCLedgerRecord)) return false;
+			return (this == (RCLedgerRecord) o);
+		}
+
+		public override int GetHashCode() {
+			try {
+				return base.GetHashCode()
+				^ ssSTLedger.GetHashCode()
+				;
+			} catch {
+				return base.GetHashCode();
+			}
+		}
+
+		public void GetObjectData(SerializationInfo info, StreamingContext context) {
+			Type objInfo = this.GetType();
+			FieldInfo[] fields;
+			fields = objInfo.GetFields(BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			for (int i = 0; i < fields.Length; i++)
+			if (fields[i] .FieldType.IsSerializable)
+			info.AddValue(fields[i] .Name, fields[i] .GetValue(this));
+		}
+
+		public RCLedgerRecord(SerializationInfo info, StreamingContext context) {
+			OptimizedAttributes = null;
+			ssSTLedger = new STLedgerStructure(null);
+			Type objInfo = this.GetType();
+			FieldInfo fieldInfo = null;
+			fieldInfo = objInfo.GetField("ssSTLedger", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			if (fieldInfo == null) {
+				throw new Exception("The field named 'ssSTLedger' was not found.");
+			}
+			if (fieldInfo.FieldType.IsSerializable) {
+				ssSTLedger = (STLedgerStructure) info.GetValue(fieldInfo.Name, fieldInfo.FieldType);
+			}
+		}
+
+		public void RecursiveReset() {
+			ssSTLedger.RecursiveReset();
+		}
+
+		public void InternalRecursiveSave() {
+			ssSTLedger.InternalRecursiveSave();
+		}
+
+
+		public RCLedgerRecord Duplicate() {
+			RCLedgerRecord t;
+			t.ssSTLedger = (STLedgerStructure) this.ssSTLedger.Duplicate();
+			t.OptimizedAttributes = null;
+			return t;
+		}
+
+		IRecord IRecord.Duplicate() {
+			return Duplicate();
+		}
+
+		public void ToXml(Object parent, System.Xml.XmlElement baseElem, String fieldName, int detailLevel) {
+			System.Xml.XmlElement recordElem = VarValue.AppendChild(baseElem, "Record");
+			if (fieldName != null) {
+				VarValue.AppendAttribute(recordElem, "debug.field", fieldName);
+			}
+			if (detailLevel > 0) {
+				ssSTLedger.ToXml(this, recordElem, "Ledger", detailLevel - 1);
+			} else {
+				VarValue.AppendDeferredEvaluationElement(recordElem);
+			}
+		}
+
+		public void EvaluateFields(VarValue variable, Object parent, String baseName, String fields) {
+			String head = VarValue.GetHead(fields);
+			String tail = VarValue.GetTail(fields);
+			variable.Found = false;
+			if (head == "ledger") {
+				if (!VarValue.FieldIsOptimized(parent, baseName + ".Ledger")) variable.Value = ssSTLedger; else variable.Optimized = true;
+				variable.SetFieldName("ledger");
+			}
+			if (variable.Found && tail != null) variable.EvaluateFields(this, head, tail);
+		}
+
+		public bool ChangedAttributeGet(GlobalObjectKey key) {
+			throw new Exception("Method not Supported");
+		}
+
+		public bool OptimizedAttributeGet(GlobalObjectKey key) {
+			throw new Exception("Method not Supported");
+		}
+
+		public object AttributeGet(GlobalObjectKey key) {
+			if (key == IdLedger) {
+				return ssSTLedger;
+			} else {
+				throw new Exception("Invalid key");
+			}
+		}
+		public void FillFromOther(IRecord other) {
+			if (other == null) return;
+			ssSTLedger.FillFromOther((IRecord) other.AttributeGet(IdLedger));
+		}
+		public bool IsDefault() {
+			RCLedgerRecord defaultStruct = new RCLedgerRecord(null);
+			if (this.ssSTLedger != defaultStruct.ssSTLedger) return false;
+			return true;
+		}
+	} // RCLedgerRecord
+
+	/// <summary>
+	/// RecordList type <code>RLLedgerRecordList</code> that represents a record list of <code>Ledger</code>
+	/// </summary>
+	[Serializable()]
+	public partial class RLLedgerRecordList: GenericRecordList<RCLedgerRecord>, IEnumerable, IEnumerator, ISerializable {
+		public static void EnsureInitialized() {}
+
+		protected override RCLedgerRecord GetElementDefaultValue() {
+			return new RCLedgerRecord("");
+		}
+
+		public T[] ToArray<T>(Func<RCLedgerRecord, T> converter) {
+			return ToArray(this, converter);
+		}
+
+		public static T[] ToArray<T>(RLLedgerRecordList recordlist, Func<RCLedgerRecord, T> converter) {
+			return InnerToArray(recordlist, converter);
+		}
+		public static implicit operator RLLedgerRecordList(RCLedgerRecord[] array) {
+			RLLedgerRecordList result = new RLLedgerRecordList();
+			result.InnerFromArray(array);
+			return result;
+		}
+
+		public static RLLedgerRecordList ToList<T>(T[] array, Func <T, RCLedgerRecord> converter) {
+			RLLedgerRecordList result = new RLLedgerRecordList();
+			result.InnerFromArray(array, converter);
+			return result;
+		}
+
+		public static RLLedgerRecordList FromRestList<T>(RestList<T> restList, Func <T, RCLedgerRecord> converter) {
+			RLLedgerRecordList result = new RLLedgerRecordList();
+			result.InnerFromRestList(restList, converter);
+			return result;
+		}
+		/// <summary>
+		/// Default Constructor
+		/// </summary>
+		public RLLedgerRecordList(): base() {
+		}
+
+		/// <summary>
+		/// Constructor with transaction parameter
+		/// </summary>
+		/// <param name="trans"> IDbTransaction Parameter</param>
+		[Obsolete("Use the Default Constructor and set the Transaction afterwards.")]
+		public RLLedgerRecordList(IDbTransaction trans): base(trans) {
+		}
+
+		/// <summary>
+		/// Constructor with transaction parameter and alternate read method
+		/// </summary>
+		/// <param name="trans"> IDbTransaction Parameter</param>
+		/// <param name="alternateReadDBMethod"> Alternate Read Method</param>
+		[Obsolete("Use the Default Constructor and set the Transaction afterwards.")]
+		public RLLedgerRecordList(IDbTransaction trans, ReadDBMethodDelegate alternateReadDBMethod): this(trans) {
+			this.alternateReadDBMethod = alternateReadDBMethod;
+		}
+
+		/// <summary>
+		/// Constructor declaration for serialization
+		/// </summary>
+		/// <param name="info"> SerializationInfo</param>
+		/// <param name="context"> StreamingContext</param>
+		public RLLedgerRecordList(SerializationInfo info, StreamingContext context): base(info, context) {
+		}
+
+		public override BitArray[] GetDefaultOptimizedValues() {
+			BitArray[] def = new BitArray[1];
+			def[0] = null;
+			return def;
+		}
+		/// <summary>
+		/// Create as new list
+		/// </summary>
+		/// <returns>The new record list</returns>
+		protected override OSList<RCLedgerRecord> NewList() {
+			return new RLLedgerRecordList();
+		}
+
+
+	} // RLLedgerRecordList
 
 } // XmlRecordsTestTypes
