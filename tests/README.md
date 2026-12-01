@@ -61,16 +61,23 @@ before opening a pull request and paste the two totals lines into its descriptio
 | RecordListToXmlTests | lists with the platform defaults, AddRootNode, XML declaration, Indentation, empty list and invalid inputs |
 | ConfigTests | AttributeName, EffectiveName, Namespace, hierarchical keys (`Parent/Child`, three levels), RecordMode / RecordListMode Child and Sequence, ExcludeIfNull and NullableValue, XML declaration options, Indentation, duplicate config |
 | XmlToRecordListTests | reading every type, decimal culture, value errors, IgnoreXmlDeclarationAndNS, BypassRootRecordListNode, BypassComments, ShowXmlInLogs, the AttributePrefix input, invalid XML, round trips with each configuration |
-| DateTimeTests | Date, Time and Date Time written and read: defaults, null date, before 1900, milliseconds, `Z` and offsets, whitespace, TypeDateTimeFormat / TypeDateFormat / TypeTimeFormat, error messages |
+| DateTimeTests | Date, Time and Date Time written and read: defaults, null date, before 1900, milliseconds, `Z` and offsets, whitespace, TypeDateTimeFormat / TypeDateFormat / TypeTimeFormat, the README's rules (DateTime, Date, Time lists tried in that order; at most 7 fraction digits; a value cut after 100 characters in an error), error messages |
 | CultureTests | the same date and number checks with the thread culture pt-PT, fi-FI and th-TH |
+| GeneratedShapeTests | record types in the shapes Service Studio generates: an entity with private `_ss` fields in an aggregate's record, an entity-typed variable and list, a Text List attribute |
+| Hotfix201Tests | the 2.0.1 fixes: quoted `\|` in date formats, deep XML, attribute-only records, cultures and nulls, lists left iterating, XML attributes named like a nested record |
+| Backlog21Tests | confirmed defects of the 2.1 backlog that no other suite checks: nested lookups, content, blank values, NullableValue (all registered Open) |
 
 `TestHarness.cs` holds the reporter (`TestLog`), the action helpers (`XR`) and `Main`; `TestData.cs` the
 sample records and readers; `TestRecordTypes.cs` test-only record types written like Integration
 Studio's generated code (an `ISimpleRecord` structure with `ss` fields, an `RC...Record` wrapper with an
 `ssST...`/`ssEN...` field, an `RL...RecordList`, `OptimizedAttributes`, `Duplicate`, the `string[]`
 constructor): AllTypes, Customer, OrderLine, Order (nested record and list, `Attr_Id`), Note (`Attr_` and
-`Cont_`), Level1-3, the entity Product and OrderCustomer (a record with two structures). The extension's
-own `Test` and `TestHierarchical` structures are used too.
+`Cont_`), Level1-3, the entity Product and OrderCustomer (a record with two structures); Part and Assembly,
+Address and Person, Shop and MixedNote for the read-path checks. Product has public fields, which Service
+Studio doesn't generate; the entity Invoice is in the generated shape (`ENInvoiceEntityRecord` with private
+`_ss` fields behind properties, `RCInvoiceRecord`, `RLInvoiceRecordList` and the entity-typed `RLInvoiceList`),
+and Tagged has a Text List attribute (`BasicTypeList<string>`). The extension's own `Test` and
+`TestHierarchical` structures are used too.
 
 ## Adding a test
 

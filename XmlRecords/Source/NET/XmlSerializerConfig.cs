@@ -13,7 +13,7 @@ namespace OutSystems.NssXmlRecords
         public XmlSerializerConfig(RLRecordXmlConfigRecordList ssXmlConfig, STDefaultXmlConfigStructure defaultConfig)
         {
 
-            _defaultConfig = defaultConfig == null ? new STDefaultXmlConfigStructure() : defaultConfig;
+            _defaultConfig = defaultConfig;
             _config = new Dictionary<string, XmlSerializerAttributeConfig>();
 
             _typeMapper = new TypeMapper(defaultConfig);
@@ -30,7 +30,6 @@ namespace OutSystems.NssXmlRecords
 
 
                     STRecordXmlConfigStructure structRecConf = ssXmlConfig.CurrentRec.ssSTRecordXmlConfig;
-                    RLAttributeXmlConfigRecordList attributesConfig = structRecConf.ssAttributesConfig;
 
                     _config.Add(
                        structRecConf.ssRecordName,

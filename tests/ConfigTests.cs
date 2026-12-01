@@ -232,11 +232,13 @@ public static class ConfigTests
 
     private static void InvalidConfig()
     {
-        TestLog.Throws("the same RecordName twice: ArgumentException",
+        // KI-66 (BUG-13): a duplicate gives the raw ArgumentException of a .NET dictionary. Agreed: an
+        // ApplicationException that names the RecordName or the attribute.
+        TestLog.Throws("the same RecordName twice: ApplicationException naming the RecordName",
             XR.Throws(delegate { XR.ToXml(TD.Order(), XR.Config(XR.Record("Order", null, null), XR.Record("Order", null, null)), XR.Raw()); }),
-            typeof(ArgumentException), null);
-        TestLog.Throws("the same attribute Name twice in a record: ArgumentException",
+            typeof(ApplicationException), "Order");
+        TestLog.Throws("the same attribute Name twice in a record: ApplicationException naming the attribute",
             XR.Throws(delegate { XR.ToXml(TD.Order(), XR.Config(XR.Record("Order", null, null, XR.Attr("Number"), XR.Attr("Number"))), XR.Raw()); }),
-            typeof(ArgumentException), null);
+            typeof(ApplicationException), "Number");
     }
 }

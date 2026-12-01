@@ -114,10 +114,6 @@ namespace OutSystems.NssXmlRecords
                     rl.StartIteration();
                     try
                     {
-                        if (!(rl.Current is IRecord)) {
-                            throw new NotImplementedException("Lists of basic types are not supported. Use lists of structures instead.");
-                        }
-
                         while (!rl.Eof)
                         {
                             sb.Append(this.Serialize((IRecord)rl.Current, parentHierarchy + "/" + recName, false, null));

@@ -30,12 +30,19 @@ or crash in a plausible use; **Low** edge input, unclear error, cosmetic.
 | KI-07 | Medium | RecordToXml, RecordListToXml, XmlToRecordList | A RecordXmlConfig for the third level of nesting under the key `Level2/Level3` is never used; `Level1/Level2/Level3`, `Level1/Level3` and `Level3` are. | The lookup fallback (XmlSerializerConfig.cs:71) drops the parents nearest the record first: `Level1/Level2/Level3` -> `Level1/Level3` -> `Level3`. |
 | KI-08 | High | RecordToXml, RecordListToXml, XmlToRecordList | A record with more than one structure or entity (an aggregate's record joining two sources) writes and reads only the first one; the others are silently dropped. | `GetSimpleRecordInfo` takes the first `ISimpleRecord` field (TypeMapper.cs:132). |
 | KI-09 | Low | RecordToXml, RecordListToXml | Text with a character XML 1.0 can't hold (e.g. U+0001) is written raw, which gives XML that no parser accepts; with ExcludeIfNull True the clean-up throws a bare `XmlException` instead. | `SecurityElement.Escape` only escapes `< > & " '` (TypeMapper.cs:51). |
+| KI-60 (BUG-26) | Medium | RecordToXml, RecordListToXml, XmlToRecordList | An entity-typed variable or list (Service Studio's `EN<Name>EntityRecord`, e.g. an `Invoice List`) is written as `<InvoiceEntityRecord>`, can't read `<Invoice>` ("does not match the record definition (InvoiceEntityRecord)"), and an XmlConfig RecordName `Invoice` doesn't apply to it. An aggregate's record (`RC<Name>Record`) is not affected. Workaround: RecordName `InvoiceEntityRecord` with EffectiveName `Invoice`. | `GetSimpleRecordInfo` removes `EN` and a trailing `Entity` (TypeMapper.cs:122-126); the generated suffix is `EntityRecord`. Agreed for 2.1: reading accepts both names and RecordName accepts the entity name; writing `<Invoice>` waits for 3.0 (BRK-01), so the write checks stay Open until then. |
+| KI-61 (BUG-24) | High | RecordToXml, RecordListToXml, XmlToRecordList | A Text List attribute (any list of a basic type) is written as the .NET type name, `<Tags>OutSystems.HubEdition.RuntimePlatform.Db.BasicTypeList`1[System.String]</Tags>`, also when it is empty (so ExcludeIfNull never leaves it out), and reading one throws "Unable to convert xml value". | `BasicTypeList<T>` is not a `RecordList`, so the serializer takes it as a basic value (RecordXmlSerializer.cs:85) and writes `value.ToString()` (TypeMapper.cs:51); `StringToType` has no list case. Agreed: write the items (Child mode `<Item>` elements in the attribute's element, Sequence mode the attribute's element repeated) and read every child element. |
+| KI-65 (BUG-25) | Low | RecordToXml, RecordListToXml | NullableValue is compared with the .NET text of the value in the thread culture: `false` doesn't match a Boolean (only `False` does), `0` doesn't match a Decimal 0.0, and under pt-PT `1,5` matches a Decimal written `1.5`. | RecordXmlSerializer.cs:156-164 compare `val.ToString()` and the written text. Agreed: compare with the written text, with the invariant .NET text (keeps `False` and `System.Byte[]`) and by value for numbers. |
+| KI-66 (BUG-13) | Low | RecordToXml, RecordListToXml, XmlToRecordList | The same RecordName twice in XmlConfig, or the same attribute Name twice in one record, throws a bare `ArgumentException` ("An item with the same key has already been added"). | The config is put in a dictionary with `Add` (XmlSerializerConfig.cs:35, XmlSerializerAttributeConfig.cs:33). Agreed: an ApplicationException that names the RecordName or the attribute. |
 
 ### Reading XML (XmlToRecordList)
 
 | ID | Sev | Action(s) | Symptom | Cause |
 |---|---|---|---|---|
 | KI-06 | High | XmlToRecordList | An EffectiveName configured with a hierarchical key (`Order/OrderLine`, `Order/Customer`) is used when writing but not when reading: a list's items come back as one blank item, a Child-mode record comes back empty, no error. | The reader looks the child's config up without the parent's name (`GetConfig(parentHierarchy + "/" + childRecName)`, RecordXmlDeserializer.cs:175 and :194) while the writer includes it. |
+| KI-62 (BUG-10) | High | XmlToRecordList | Nested records and lists are looked up in the wrong place, silently: a list wrapper with no matching item (only a comment, only an XML attribute, other children) gives one blank item; a nested Order without lines takes its parent's line on a round trip with the platform defaults; a nested record whose structure has an attribute named like the structure (`Address`) is unwrapped as if it were a Child-mode wrapper and loses its values; a missing Child-mode record takes its parent's XML attribute; a comment in a Child-mode wrapper empties the record; a a hierarchical key is ignored for items repeated under the attribute's name. | A record or list is read from its parent's element when its own isn't found (RecordXmlDeserializer.cs:131-147), the Child-mode wrapper is unwrapped by name and node count (:183-184), and a list falls back to `elem.ParentNode.SelectNodes` with the parent's key (:202-206). |
+| KI-63 (BUG-11) | Medium | XmlToRecordList | Content (`Cont_`) is read from the first text node only (`one<!-- c --><![CDATA[two]]>` reads `one`), and a record with content whose other elements are empty gives its text to every attribute: a Date Time attribute then throws, so a record written with the platform defaults can't be read back. | `SelectSingleNode("./text()")` (RecordXmlDeserializer.cs:120); "has child elements" counts nodes, not elements (:131), so the record element itself is the value of every attribute (:142). |
+| KI-64 (BUG-12) | Medium | XmlToRecordList | A blank value that isn't empty throws for Integer, Long Integer, Decimal and Boolean: `Number=" "`, `<![CDATA[]]>`, `<![CDATA[ ]]>`, a comment alone. An empty element keeps the default, and dates already treat blank as the null date. | RecordXmlDeserializer.cs:145, :154 and :164 test `InnerXml`, not the text. Agreed: blank keeps the default for every type but Text. |
 
 ### Without a failing check
 
@@ -51,14 +58,6 @@ listed because they surprise users.
 
 ### Confirmed backlog defects, not fixed yet
 
-BUG-10 — nested records and lists can be looked up in the wrong place, losing or inventing data.
-
-BUG-11 — content reads only the first text node, and text-only elements are applied to every attribute.
-
-BUG-12 — blank numeric and Boolean values can throw instead of preserving defaults.
-
-BUG-13 — duplicate configuration gives a raw error.
-
 BUG-14 — malformed Decimal group separators are accepted as different values.
 
 BUG-20 — the writer's text insertion can place XML attributes on a nested element and clean-up overrides per-attribute null and layout rules.
@@ -66,12 +65,6 @@ BUG-20 — the writer's text insertion can place XML attributes on a nested elem
 BUG-21 — tabs and line endings are not preserved when written in XML values.
 
 BUG-22 — namespace and XML declaration values are not validated or safely escaped.
-
-BUG-24 — basic-type lists are written as a .NET type name and cannot be read.
-
-BUG-25 — NullableValue compares culture-sensitive .NET text rather than serialized values.
-
-BUG-26 — entity-typed variables and lists write `EntityRecord` names and cannot read the entity name.
 
 ## Fixed in 2.0.0 (not in the Forge 1.6.17 baseline)
 

@@ -33,11 +33,6 @@ namespace OutSystems.NssXmlRecords
 
         private void Deserialize(IEnumerable nodes, RecordList rl, string parentHierarchy, bool validateRecordName)
         {
-            if (!(rl.Current is IRecord)) {
-                throw new NotImplementedException("Lists of basic types are not supported. Use lists of structures instead.");
-            }
-
-
             _config.TypeMapper.GetSimpleRecordInfo((IRecord)rl.Current, out string recName, out ISimpleRecord dummyStructure);
 
 
