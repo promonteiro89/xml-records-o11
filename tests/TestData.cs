@@ -144,10 +144,10 @@ public static class TD
     }
 
     /// <summary>Reads one AllTypes record and returns it.</summary>
-    public static STAllTypesStructure ReadAllTypes(string xml, RCDefaultXmlConfigRecord defaults)
+    public static STAllTypesStructure ReadAllTypes(string xml, RCDefaultXmlConfigRecord defaults, bool showXmlInLogs = false)
     {
         RLAllTypesRecordList l = new RLAllTypesRecordList();
-        XR.FromXml(xml, l, defaults);
+        XR.FromXml(xml, l, defaults, showXmlInLogs);
         if (l.Length != 1) throw new InvalidOperationException("expected 1 record, got " + l.Length);
         return l[0].ssSTAllTypes;
     }
@@ -187,9 +187,9 @@ public static class TD
     }
 
     /// <summary>Reads "&lt;AllTypes&gt;&lt;element&gt;text&lt;/element&gt;&lt;/AllTypes&gt;" and returns the DateTime attribute.</summary>
-    public static DateTime ReadDate(string element, string text, RCDefaultXmlConfigRecord defaults)
+    public static DateTime ReadDate(string element, string text, RCDefaultXmlConfigRecord defaults, bool showXmlInLogs = false)
     {
-        STAllTypesStructure s = ReadAllTypes("<AllTypes><" + element + ">" + text + "</" + element + "></AllTypes>", defaults);
+        STAllTypesStructure s = ReadAllTypes("<AllTypes><" + element + ">" + text + "</" + element + "></AllTypes>", defaults, showXmlInLogs);
         if (element == "Day") return s.ssDay;
         if (element == "Clock") return s.ssClock;
         return s.ssMoment;

@@ -239,7 +239,7 @@ namespace OutSystems.NssXmlRecords
                 _timeFormats.Description));
         }
 
-        private static string EchoValue(string value)
+        internal static string EchoValue(string value)
         {
             if (value.Length <= MaxEchoedValueLength)
                 return value;

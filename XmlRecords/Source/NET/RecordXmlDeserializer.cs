@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using OutSystems.HubEdition.RuntimePlatform.Db;
 using System.Reflection;
 using System.Xml;
@@ -10,20 +11,23 @@ namespace OutSystems.NssXmlRecords
     {
         XmlSerializerConfig _config = null;
         private RecordList _rl;
+        // ShowXmlInLogs: when false, an error names the element and its type, never its value
+        private readonly bool _showValues;
 
 
-        public RecordXmlDeserializer(RecordList rl, XmlSerializerConfig config)
+        public RecordXmlDeserializer(RecordList rl, XmlSerializerConfig config, bool showValues)
         {
             this._rl = rl;
             this._config = config;
+            this._showValues = showValues;
         }
 
-        public void Deserialize(XmlNodeList nodes)
+        public void Deserialize(IEnumerable nodes)
         {
             this.Deserialize(nodes, _rl, string.Empty, true);
         }
 
-        private void Deserialize(XmlNodeList nodes, RecordList rl, string parentHierarchy, bool validateRecordName)
+        private void Deserialize(IEnumerable nodes, RecordList rl, string parentHierarchy, bool validateRecordName)
         {
             if (!(rl.Current is IRecord)) {
                 throw new NotImplementedException("Lists of basic types are not supported. Use lists of structures instead.");
@@ -40,7 +44,8 @@ namespace OutSystems.NssXmlRecords
                     string effectiveName = _config.GetConfig(parentHierarchy + "/" + recName).EffectiveName;
                     if (string.IsNullOrEmpty(effectiveName)) effectiveName = recName;
                     if (node.Name != effectiveName)
-                        throw new ApplicationException("The current node (" + node.Name + ") does not match the record definition (" + recName + ")");
+                        throw new ApplicationException("The current node (" + node.Name + ") does not match the record definition (" + recName + ")"
+                            + (effectiveName != recName ? ", whose EffectiveName is " + effectiveName : string.Empty));
                 }
                 IRecord rec = _config.TypeMapper.GetEmptyRecord(rl);
                 LoadRecord(rec, node, parentHierarchy);
@@ -208,7 +213,11 @@ namespace OutSystems.NssXmlRecords
                     try {
                         val = _config.TypeMapper.StringToType(textVal, curField.FieldType) ;
                     } catch (Exception ex) {
-                        throw new ApplicationException("Unable to convert xml value to structure type. Element: " + attName + "; Value: " + textVal + "; Error:" + ex.Message, ex);
+                        if (!_showValues)
+                            // the inner exception's message can hold the value too, so it is left out
+                            throw new ApplicationException("Unable to convert xml value to structure type. Element: " + attName + "; Type: " + TypeName(curField.FieldType)
+                                + " - set the ShowXmlInLogs input to True for more details");
+                        throw new ApplicationException("Unable to convert xml value to structure type. Element: " + attName + "; Value: " + XmlDateTimeConverter.EchoValue(textVal) + "; Error:" + ex.Message, ex);
                     }
 
                     curField.SetValue(structValue, val);
@@ -218,6 +227,19 @@ namespace OutSystems.NssXmlRecords
             if (recordTypeSubfield != null) {
                 recordTypeSubfield.SetValue(rec, structValue);
             }
+        }
+
+        // The OutSystems name of a basic attribute's .NET type, for error messages.
+        private static string TypeName(Type t)
+        {
+            if (t == typeof(string)) return "Text";
+            if (t == typeof(int)) return "Integer";
+            if (t == typeof(long)) return "Long Integer";
+            if (t == typeof(decimal)) return "Decimal";
+            if (t == typeof(bool)) return "Boolean";
+            if (t == typeof(DateTime)) return "Date, Time or Date Time";
+            if (t == typeof(byte[])) return "Binary Data";
+            return t.Name;
         }
 
 

@@ -146,16 +146,16 @@ public static class DateTimeTests
         foreach (string bad in new string[] { "garbage-value", "2024-1-5", "15/01/2024", "1:02:03", "25:00:00", "2024-02-30" })
         {
             string text = bad;
-            Exception ex = XR.Throws(delegate { TD.ReadDate("Moment", text, d); });
+            Exception ex = XR.Throws(delegate { TD.ReadDate("Moment", text, d, true); });
             TestLog.Check("\"" + bad + "\": ApplicationException naming element and value, inner FormatException",
                 ex is ApplicationException && ex.Message.StartsWith("Unable to convert xml value to structure type. Element: Moment; Value: " + text + "; Error:", StringComparison.Ordinal)
                 && ex.InnerException is FormatException, TestLog.Describe(ex));
         }
         // KI-17: the message says only "String was not recognized as a valid DateTime."
-        Exception e1 = XR.Throws(delegate { TD.ReadDate("Moment", "garbage-value", d); });
+        Exception e1 = XR.Throws(delegate { TD.ReadDate("Moment", "garbage-value", d, true); });
         TestLog.Check("an unreadable date's message names the formats tried (default: yyyy-MM-dd)",
             e1 != null && e1.Message.Contains("yyyy-MM-dd"), TestLog.Describe(e1));
-        Exception e2 = XR.Throws(delegate { TD.ReadDate("Moment", "garbage-value", TD.Formats("dd.MM.yyyy HH:mm:ss", "", "")); });
+        Exception e2 = XR.Throws(delegate { TD.ReadDate("Moment", "garbage-value", TD.Formats("dd.MM.yyyy HH:mm:ss", "", ""), true); });
         TestLog.Check("an unreadable date's message names the configured format",
             e2 != null && e2.Message.Contains("dd.MM.yyyy HH:mm:ss"), TestLog.Describe(e2));
     }

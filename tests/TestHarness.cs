@@ -242,14 +242,14 @@ public static class XR
 
     /// <summary>XmlToRecordList with the inputs' defaults: IgnoreXmlDeclarationAndNS False, AttributePrefix
     /// "", BypassRootRecordListNode True, BypassComments False, ShowXmlInLogs False.</summary>
-    public static void FromXml(string xml, object list, RLRecordXmlConfigRecordList config, RCDefaultXmlConfigRecord defaults)
+    public static void FromXml(string xml, object list, RLRecordXmlConfigRecordList config, RCDefaultXmlConfigRecord defaults, bool showXmlInLogs = false)
     {
-        Ext.MssXmlToRecordList(xml, list, config, false, "", defaults, true, false, false);
+        Ext.MssXmlToRecordList(xml, list, config, false, "", defaults, true, false, showXmlInLogs);
     }
 
-    public static void FromXml(string xml, object list, RCDefaultXmlConfigRecord defaults)
+    public static void FromXml(string xml, object list, RCDefaultXmlConfigRecord defaults, bool showXmlInLogs = false)
     {
-        FromXml(xml, list, NoConfig(), defaults);
+        FromXml(xml, list, NoConfig(), defaults, showXmlInLogs);
     }
 
     /// <summary>Runs the action and returns the exception it threw, or null when it completed.</summary>

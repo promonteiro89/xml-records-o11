@@ -46,17 +46,13 @@ listed because they surprise users.
 | Note |
 |---|
 | The XmlToRecordList input AttributePrefix is used only when DefaultConfig.AttributePrefix is empty, and the structure's default is `Attr_`, so with the platform defaults the input has no effect. |
-| An XML declaration or a top-level comment in the input is taken as a record (`The current node (xml) does not match ...`) unless IgnoreXmlDeclarationAndNS / BypassComments are True. |
 | A record element that holds only text (`<Test>abc</Test>`) gives that text to every attribute of the record. |
-| With EffectiveName set, the "does not match" error names the structure, not the EffectiveName expected. |
 | With the platform defaults the output is re-formatted by the ExcludeIfNull clean-up: two-space indentation and Environment.NewLine; with ExcludeIfNull False it is tab-indented with CRLF. The XML declaration and the `<RecordList>` lines always end with Environment.NewLine. |
 | A Decimal keeps its scale (`1234.50`, default `0.0`), and TypeDecimalCulture also accepts that culture's thousands separators when reading. |
 
 ### Confirmed backlog defects, not fixed yet
 
 BUG-08 — namespace/declaration stripping edits XML text and can corrupt values or lose nested items.
-
-BUG-09 — declarations, DTDs and top-level comments are treated as records; DTD processing is enabled.
 
 BUG-10 — nested records and lists can be looked up in the wrong place, losing or inventing data.
 
@@ -67,8 +63,6 @@ BUG-12 — blank numeric and Boolean values can throw instead of preserving defa
 BUG-13 — duplicate configuration gives a raw error.
 
 BUG-14 — malformed Decimal group separators are accepted as different values.
-
-BUG-15 — conversion errors expose values even when ShowXmlInLogs is False.
 
 BUG-20 — the writer's text insertion can place XML attributes on a nested element and clean-up overrides per-attribute null and layout rules.
 
@@ -113,3 +107,11 @@ the published DLL and pass on the source.
 | KI-23 (BUG-06) | Medium | All actions | A failed call leaves the RecordXmlConfig and AttributeXmlConfig lists it was given, and the RecordList it was writing, marked as iterating, so their next use throws RecursiveIterationException. | Every StartIteration has an EndIteration finally block. |
 | KI-24 (BUG-07) | Low | XmlToRecordList | An XML attribute named like a nested record/list can throw. | Attribute lookup is limited to basic attributes. |
 | KI-25 (DOC-01) | Low | RecordListToXml | RecordListToXml's error for an invalid RecordList said 'deserialize' (also in 1.6.17). | It says 'serialize'. |
+
+## Fixed in 2.1.0 (unreleased)
+
+| ID | Sev | Action(s) | Defect | Fix |
+|---|---|---|---|---|
+| KI-27 (BUG-09) | Medium | XmlToRecordList | The XML declaration, a DOCTYPE, a comment, a processing instruction or text at the top level, or inside a `<RecordList>` root, was taken as a record: "The current node (xml) does not match", a `NullReferenceException` for a DOCTYPE named like the record, or no records and no error for `<!DOCTYPE RecordList ...>`. With IgnoreXmlDeclarationAndNS True, the text up to the first `?>` was cut even without a declaration, so `?>` in a value broke the XML. | The records are the root element, or the element children of a `<RecordList>` root. Only a declaration at the start is cut. |
+| KI-28 (BUG-09) | High | XmlToRecordList | A DOCTYPE was processed: the entities it declared were expanded (up to 10,000,000 characters, nested), so a small input could use a lot of memory and CPU. | The XML is loaded with DtdProcessing Ignore and no resolver. A reference to an entity a DOCTYPE declares is a load error; character references are still read. |
+| KI-29 (BUG-15) | Medium | XmlToRecordList | A value that couldn't be converted was put in the error message, and in the inner exception's, even with ShowXmlInLogs False. With EffectiveName set, the "does not match" error named only the structure. | With ShowXmlInLogs False the message names the element and its type, and has no inner exception. With True the value is cut after 100 characters. The "does not match" error names the EffectiveName expected. |
