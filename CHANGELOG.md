@@ -21,6 +21,7 @@ A hotfix for the package and for calls that threw, crashed or lost data.
 - A call that failed left the caller's list in an iterating state, so the next use of that list threw. The list can now be used again (KI-23).
 - `XmlToRecordList` threw `NullReferenceException` when an element without child elements had an XML attribute named like a nested record or list, as in `<Order Customer="x"/>`. The XML attribute is no longer used for that record or list (KI-24).
 - The `RecordListToXml` error message for a parameter that isn't a record list said "deserialize". It now says "serialize" (KI-25).
+- `RecordXmlConfig`'s AttributesConfig, Namespace and EffectiveName, and `AttributeXmlConfig`'s NullableValue, were mandatory, so Service Studio flagged them as missing when a list literal left them empty. Each of them can be left empty, and they are now optional. RecordName and Name stay mandatory.
 
 Behaviour changes: check these before upgrading.
 
