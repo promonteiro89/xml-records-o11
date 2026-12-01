@@ -84,7 +84,8 @@ public static class XmlToRecordListTests
         XR.FromXml("<Product><Id>5</Id><Name>Pen</Name></Product>", products, XR.Defaults());
         TestLog.Check("an entity record list", products.Length == 1 && products[0].ssENProduct.ssId == 5 && products[0].ssENProduct.ssName == "Pen");
 
-        // the record element holding only text: every attribute takes the element's own text
+        // the record element holding only text: every basic attribute takes the element's own text when the
+        // record has no content (Cont_) attribute; one that has takes it alone (ReaderLookupTests, KI-75)
         TestLog.Eq("<Test>abc</Test>: every attribute is read from the element's text", "1:{abc,abc,abc,abc}",
             TD.Show(TD.ReadTests("<Test>abc</Test>", XR.NoConfig(), XR.Defaults())));
         TestLog.Throws("<AllTypes>abc</AllTypes>: the text is also tried as an Integer, ApplicationException",
@@ -384,7 +385,7 @@ public static class XmlToRecordListTests
         RoundTrip("EffectiveName of the list items (key OrderLine)", XR.Config(XR.Record("OrderLine", "Line", null)));
         RoundTrip("EffectiveName of the customer in Child mode (key Customer)", XR.Config(XR.Record("Order", null, null, child), XR.Record("Customer", "Buyer", null)));
         // KI-06: a hierarchical key for the EffectiveName of a nested record or list item is used when
-        // writing but not when reading (the reader looks the child up without its parent)
+        // reading too (the reader looked the child up without its parent until 2.1.0)
         RoundTrip("EffectiveName of the list items (key Order/OrderLine)", XR.Config(XR.Record("Order/OrderLine", "Line", null)));
         RoundTrip("EffectiveName of the customer in Child mode (key Order/Customer)", XR.Config(XR.Record("Order", null, null, child), XR.Record("Order/Customer", "Buyer", null)));
         // KI-05: with a Namespace the nested list was not found (XPath without the namespace) and came back empty
