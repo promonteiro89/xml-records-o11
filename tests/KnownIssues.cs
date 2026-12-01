@@ -55,8 +55,8 @@ public static class KnownIssues
         new[] { "KI-05", Fixed, "XmlToRecordListTests", "a > in an XML attribute before xmlns: the lines are read, IgnoreXmlDeclarationAndNS False" },
         new[] { "KI-05", Fixed, "XmlToRecordListTests", "list items with a prefix (EffectiveName p:OrderLine) are read, IgnoreXmlDeclarationAndNS False" },
 
-        new[] { "KI-06", Open, "XmlToRecordListTests", "round trip, EffectiveName of the list items (key Order/OrderLine)" },
-        new[] { "KI-06", Open, "XmlToRecordListTests", "round trip, EffectiveName of the customer in Child mode (key Order/Customer)" },
+        new[] { "KI-06", Fixed, "XmlToRecordListTests", "round trip, EffectiveName of the list items (key Order/OrderLine)" },
+        new[] { "KI-06", Fixed, "XmlToRecordListTests", "round trip, EffectiveName of the customer in Child mode (key Order/Customer)" },
 
         new[] { "KI-07", Fixed, "ConfigTests", "three levels, key \"Level2/Level3\" configures the innermost record" },
         new[] { "KI-07", Fixed, "ValuesAndConfigTests", "keys \"Level2/Level3\" and \"Level1/Level3\": the key with the record's parent wins" },
@@ -172,24 +172,24 @@ public static class KnownIssues
         new[] { "KI-61", Open, "GeneratedShapeTests", "an empty Text List is left out with the platform defaults" },
         new[] { "KI-61", Open, "GeneratedShapeTests", "a Text List attribute is read from the child elements of its element" },
 
-        new[] { "KI-62", Open, "Backlog21Tests", "a list wrapper holding only a comment gives no items" },
-        new[] { "KI-62", Open, "Backlog21Tests", "an empty list wrapper with an XML attribute gives no items" },
-        new[] { "KI-62", Open, "Backlog21Tests", "a list wrapper whose children aren't items (<Line>) gives no items" },
-        new[] { "KI-62", Open, "Backlog21Tests", "round trip: a nested Order without lines doesn't take its parent's line" },
-        new[] { "KI-62", Open, "Backlog21Tests", "round trip: a nested record with an attribute named like its structure (Address) keeps its values" },
-        new[] { "KI-62", Open, "Backlog21Tests", "round trip: a missing nested record (Child mode) doesn't take its parent's XML attribute" },
-        new[] { "KI-62", Open, "Backlog21Tests", "a comment in a Child-mode wrapper doesn't empty the record" },
+        new[] { "KI-70", Fixed, "Backlog21Tests", "a list wrapper holding only a comment gives no items" },
+        new[] { "KI-70", Fixed, "Backlog21Tests", "an empty list wrapper with an XML attribute gives no items" },
+        new[] { "KI-70", Fixed, "Backlog21Tests", "a list wrapper whose children aren't items (<Line>) gives no items" },
+        new[] { "KI-70", Fixed, "Backlog21Tests", "round trip: a nested Order without lines doesn't take its parent's line" },
+        new[] { "KI-72", Fixed, "Backlog21Tests", "round trip: a nested record with an attribute named like its structure (Address) keeps its values" },
+        new[] { "KI-71", Fixed, "Backlog21Tests", "round trip: a missing nested record (Child mode) doesn't take its parent's XML attribute" },
+        new[] { "KI-72", Fixed, "Backlog21Tests", "a comment in a Child-mode wrapper doesn't empty the record" },
         new[] { "KI-05", Fixed, "Backlog21Tests", "list items with a prefixed EffectiveName (p:OrderLine) are read" },
-        new[] { "KI-62", Open, "Backlog21Tests", "a hierarchical key (Order/OrderLine) applies to list items repeated under the attribute's name" },
+        new[] { "KI-73", Fixed, "Backlog21Tests", "a hierarchical key (Order/OrderLine) applies to list items repeated under the attribute's name" },
 
-        new[] { "KI-63", Open, "Backlog21Tests", "round trip: a record with content and an empty Date Time attribute" },
-        new[] { "KI-63", Open, "Backlog21Tests", "content is all the element's text and CDATA, not only the first text node" },
+        new[] { "KI-75", Fixed, "Backlog21Tests", "round trip: a record with content and an empty Date Time attribute" },
+        new[] { "KI-74", Fixed, "Backlog21Tests", "content is all the element's text and CDATA, not only the first text node" },
 
-        new[] { "KI-64", Open, "Backlog21Tests", "an XML attribute of only a space keeps an Integer's default" },
-        new[] { "KI-64", Open, "Backlog21Tests", "an XML attribute of only a space keeps a Long Integer's default" },
-        new[] { "KI-64", Open, "Backlog21Tests", "an empty CDATA section keeps an Integer's default" },
-        new[] { "KI-64", Open, "Backlog21Tests", "a comment alone keeps a Decimal's default" },
-        new[] { "KI-64", Open, "Backlog21Tests", "a CDATA section of a space keeps a Boolean's default" },
+        new[] { "KI-77", Fixed, "Backlog21Tests", "an XML attribute of only a space keeps an Integer's default" },
+        new[] { "KI-77", Fixed, "Backlog21Tests", "an XML attribute of only a space keeps a Long Integer's default" },
+        new[] { "KI-77", Fixed, "Backlog21Tests", "an empty CDATA section keeps an Integer's default" },
+        new[] { "KI-77", Fixed, "Backlog21Tests", "a comment alone keeps a Decimal's default" },
+        new[] { "KI-77", Fixed, "Backlog21Tests", "a CDATA section of a space keeps a Boolean's default" },
 
         new[] { "KI-65", Open, "Backlog21Tests", "NullableValue \"false\" (the text written) leaves out a Boolean false" },
         new[] { "KI-65", Open, "Backlog21Tests", "NullableValue \"0\" leaves out a Decimal 0.0 (compared by value)" },
@@ -215,6 +215,42 @@ public static class KnownIssues
         new[] { "KI-52", Fixed, "ValuesAndConfigTests", "Decimal 1.234,5 with en-US is an error naming TypeDecimalCulture" },
         new[] { "KI-52", Fixed, "ValuesAndConfigTests", "TypeDecimalCulture de-DE: 2.5 is an error naming TypeDecimalCulture, not 25" },
         new[] { "KI-52", Fixed, "ValuesAndConfigTests", "ShowXmlInLogs False: a misplaced Decimal group separator names the element and type, not the value" },
+
+        new[] { "KI-70", Fixed, "ReaderLookupTests", "a list wrapper holding only a comment gives no item" },
+        new[] { "KI-70", Fixed, "ReaderLookupTests", "a list wrapper with only an XML attribute that is not the item's gives no item" },
+        new[] { "KI-70", Fixed, "ReaderLookupTests", "a list wrapper holding elements that are not items gives no item" },
+        new[] { "KI-70", Fixed, "ReaderLookupTests", "repeated list elements: only those holding a value of the item are items" },
+        new[] { "KI-70", Fixed, "ReaderLookupTests", "round trip, platform defaults: a nested Order without lines takes none from its parent Shop" },
+
+        new[] { "KI-71", Fixed, "ReaderLookupTests", "nested records missing from an attribute-only record get no value from it" },
+        new[] { "KI-71", Fixed, "ReaderLookupTests", "an XML attribute of the order is not given to its missing customer (Code)" },
+        new[] { "KI-71", Fixed, "ReaderLookupTests", "the text of an order holding only text is not given to its missing customer" },
+        new[] { "KI-71", Fixed, "ReaderLookupTests", "round trip, platform defaults: an absent Child-mode MainPart doesn't take the Assembly's Id" },
+
+        new[] { "KI-72", Fixed, "ReaderLookupTests", "round trip, platform defaults: Person.Home keeps its Type and its empty City" },
+        new[] { "KI-72", Fixed, "ReaderLookupTests", "Sequence mode: an element named like an attribute of the record is not unwrapped" },
+        new[] { "KI-72", Fixed, "ReaderLookupTests", "a comment in a Child-mode wrapper: the customer is still read" },
+
+        new[] { "KI-73", Fixed, "ReaderLookupTests", "repeated list elements use the item's hierarchical config (key Order/OrderLine)" },
+
+        new[] { "KI-74", Fixed, "ReaderLookupTests", "Cont_ text followed by a CDATA section is read whole" },
+        new[] { "KI-74", Fixed, "ReaderLookupTests", "Cont_ text split by a comment is read whole" },
+        new[] { "KI-74", Fixed, "ReaderLookupTests", "Cont_ text split by a child element: the element's text is not content" },
+
+        new[] { "KI-75", Fixed, "ReaderLookupTests", "round trip, platform defaults: content next to an empty Text and an empty Date Time" },
+        new[] { "KI-75", Fixed, "ReaderLookupTests", "a record with a content attribute: its text is not given to its other attributes" },
+
+        new[] { "KI-76", Fixed, "ReaderLookupTests", "a record element holding only a CDATA section gives its text to every attribute" },
+        new[] { "KI-76", Fixed, "ReaderLookupTests", "a record element holding text split by a comment gives its text to every attribute" },
+        new[] { "KI-76", Fixed, "ReaderLookupTests", "a nested record whose element holds only CDATA is read like plain text" },
+
+        new[] { "KI-77", Fixed, "ReaderLookupTests", "an Integer XML attribute of one space keeps the default" },
+        new[] { "KI-77", Fixed, "ReaderLookupTests", "an Integer in an empty CDATA section keeps the default" },
+        new[] { "KI-77", Fixed, "ReaderLookupTests", "an Integer in a CDATA section of spaces keeps the default" },
+        new[] { "KI-77", Fixed, "ReaderLookupTests", "a Long Integer XML attribute of one space keeps the default" },
+        new[] { "KI-77", Fixed, "ReaderLookupTests", "a Decimal element holding only a comment keeps the default" },
+        new[] { "KI-77", Fixed, "ReaderLookupTests", "a Boolean in a CDATA section of one space keeps the default" },
+        new[] { "KI-77", Fixed, "ReaderLookupTests", "a Boolean XML attribute of spaces keeps the default" },
 
         new[] { "KI-26", Fixed, "XmlToRecordListTests", "malformed XML, ShowXmlInLogs False: generic message without the XML" },
         new[] { "KI-26", Fixed, "XmlToRecordListTests", "empty XML: ApplicationException" },

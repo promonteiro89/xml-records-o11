@@ -61,6 +61,7 @@ before opening a pull request and paste the two totals lines into its descriptio
 | RecordListToXmlTests | lists with the platform defaults, AddRootNode, XML declaration, Indentation, empty list and invalid inputs |
 | ConfigTests | AttributeName, EffectiveName, Namespace, hierarchical keys (`Parent/Child`, three levels), RecordMode / RecordListMode Child and Sequence, ExcludeIfNull and NullableValue, XML declaration options, Indentation, duplicate config |
 | XmlToRecordListTests | reading every type, decimal culture, value errors, IgnoreXmlDeclarationAndNS, BypassRootRecordListNode, BypassComments, ShowXmlInLogs, the AttributePrefix input, invalid XML, round trips with each configuration |
+| ReaderLookupTests | where XmlToRecordList reads each attribute from (the table below): nested records and lists from their own element, list items, unwrapping by RecordMode, content (Cont_), records that hold only text, blank values |
 | DateTimeTests | Date, Time and Date Time written and read: defaults, null date, before 1900, milliseconds, `Z` and offsets, whitespace, TypeDateTimeFormat / TypeDateFormat / TypeTimeFormat, the README's rules (DateTime, Date, Time lists tried in that order; at most 7 fraction digits; a value cut after 100 characters in an error), error messages |
 | CultureTests | the same date and number checks with the thread culture pt-PT, fi-FI and th-TH |
 | GeneratedShapeTests | record types in the shapes Service Studio generates: an entity with private `_ss` fields in an aggregate's record, an entity-typed variable and list, a Text List attribute |
@@ -79,6 +80,25 @@ Studio doesn't generate; the entity Invoice is in the generated shape (`ENInvoic
 `_ss` fields behind properties, `RCInvoiceRecord`, `RLInvoiceRecordList` and the entity-typed `RLInvoiceList`),
 and Tagged has a Text List attribute (`BasicTypeList<string>`). The extension's own `Test` and
 `TestHierarchical` structures are used too.
+
+## How XmlToRecordList finds values
+
+The rules `RecordXmlDeserializer.LoadRecord` follows for each attribute of a record read from an element
+(`ReaderLookupTests` checks them). Names are compared as IgnoreXmlDeclarationAndNS says (by qualified or
+by local name); the config of a record is looked up under the same key the writer uses, `Parent/Record`.
+
+| Attribute | Read from |
+|---|---|
+| Content (name starts with the ContentPrefix, `Cont_`) | all the text and CDATA directly in the element, trimmed (not the text of its child elements) |
+| XML attribute (name starts with the AttributePrefix, `Attr_`) | the element's XML attribute, named without the prefix |
+| Basic, the element has child elements or the record has a content attribute | the first child element with the name; if it has no value, the element's XML attribute with the name |
+| Basic, the element holds only text (comments and processing instructions aside) and the record has no content attribute | the element's XML attribute with the name if it has a value, otherwise the element's text: every basic attribute gets it (a single-value record) |
+| Record | only its own element, the first child element with the name; without one the record keeps its default. The element is unwrapped (the record is read from the element inside it) when RecordMode is Child and it holds one child element named after the record (its EffectiveName); in Sequence mode only if it also has no XML attributes and no text and the record has no attribute with that name |
+| List | 1. its own element, the first child element with the name: the items are its child elements named after the item. 2. If its own element holds no item: each child element with the list's name that holds a value of the item (an element or XML attribute the item reads, or text) is an item, so a wrapper with only a comment or unknown elements gives no item. 3. With no own element: the child elements named after the item (items without a wrapper), except in Child mode when that name is the element of another attribute of the record |
+| Record or list whose name starts with the AttributePrefix or the ContentPrefix | not read |
+
+A value is blank when it is empty or, for any type but Text, only white space; a blank value keeps the
+attribute's default. Nothing is read from the parent of a record's element.
 
 ## Adding a test
 

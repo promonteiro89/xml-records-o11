@@ -86,147 +86,295 @@ namespace OutSystems.NssXmlRecords
             return text.ToString();
         }
 
+        // How LoadRecord finds the value of each attribute of a record read from the element `node`. The
+        // same rules are in tests/README.md ("How XmlToRecordList finds values").
+        //
+        // | Attribute                    | Read from                                                              |
+        // |------------------------------|------------------------------------------------------------------------|
+        // | Cont_ (ContentPrefix)        | All the text and CDATA directly in `node`, trimmed                     |
+        // | Attr_ (AttributePrefix)      | The XML attribute of `node`, named without the prefix                  |
+        // | Basic, `node` has child      | The first child element with the name; if it has no value, the XML     |
+        // | elements or a Cont_ attribute| attribute of `node` with that name                                     |
+        // | Basic, `node` holds only text| The XML attribute of `node` with the name, if it has a value; if not,  |
+        // | and the record has no Cont_  | the text of `node` (a single-value record)                             |
+        // | Record                       | Only its own element: the first child element with the name. No       |
+        // |                              | element: the default. Its element is unwrapped (the record is read     |
+        // |                              | from the element inside) when RecordMode is Child and it holds one     |
+        // |                              | element named after the record; with RecordMode Sequence only when it  |
+        // |                              | also has no XML attributes and no text, and the name is not one of the |
+        // |                              | record's own elements                                                  |
+        // | List                         | 1. Its own element (the first child element with the name) holds       |
+        // |                              |    items: its child elements named after the item.                     |
+        // |                              | 2. Its own element holds no item: every child element of `node` with   |
+        // |                              |    the list's name that holds a value of the item is an item           |
+        // |                              |    (repeated elements). A wrapper with nothing else gives no item.     |
+        // | (in this order)              | 3. No own element: the child elements of `node` named after the item   |
+        // |                              |    (items without a wrapper), unless RecordListMode is Child and the   |
+        // |                              |    item's name is the element of another attribute of the record.      |
+        //
+        // A value is blank when it is empty or, for any type but Text, only white space: a blank value
+        // keeps the attribute's default. Names are compared by XmlNames. Config keys are built as the writer
+        // builds them: Parent/Record for a record, Parent/Record/Child for a nested record or list item.
         internal void LoadRecord(IRecord rec, XmlNode node, string parentHierarchy)
         {
 
             _config.TypeMapper.GetSimpleRecordInfo(rec, out string recName, out ISimpleRecord structValue, out FieldInfo recordTypeSubfield);
 
-            FieldInfo[] attributes = structValue.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+            string hierarchy = parentHierarchy + "/" + recName;
+            XmlSerializerAttributeConfig config = _config.GetConfig(hierarchy);
+            RecordShape shape = Shape(structValue, config);
 
+            // a record element that holds only text gives it to every basic attribute, unless the record
+            // has a content attribute, which then takes the text alone
+            bool textOnly = !XmlNames.HasChildElement(node) && !shape.HasContent;
 
-            XmlSerializerAttributeConfig config = _config.GetConfig(parentHierarchy + "/" + recName);
-
-            foreach (FieldInfo curField in attributes)
+            foreach (FieldInfo curField in Fields(structValue))
             {
-                if (!curField.FieldType.IsSerializable || !curField.Name.TrimStart('_').StartsWith("ss", StringComparison.Ordinal))
-                    continue;
-
                 bool isRecordList = typeof(RecordList).IsAssignableFrom(curField.FieldType);
                 bool isRecord = curField.FieldType.GetInterface("IRecord") != null;
 
-                // Remove platform ss prefix
-                string attName = curField.Name.TrimStart('_');
-                if (attName.StartsWith("ss", StringComparison.Ordinal))
-                    attName = attName.Substring(2);
-
+                string attName = AttributeName(curField);
                 string tagName = config.AttributeName(attName);
 
-                XmlNode elem;
-                bool useContent = false;
-
-                if (!string.IsNullOrEmpty(config.ContentPrefix) && tagName.StartsWith(config.ContentPrefix, StringComparison.Ordinal))
-                {
-                    elem = node != null ? node.SelectSingleNode("./text()") : node;
-                    if (elem != null && elem.Value != null && elem.Value.Trim().Length > 0)
-                        useContent = true;
-                } 
-                else if (!string.IsNullOrEmpty(config.AttributePrefix) && tagName.StartsWith(config.AttributePrefix, StringComparison.Ordinal))
-                {
-                    //remove attribute prefix
-                    tagName = tagName.Substring(config.AttributePrefix.Length);
-
-                    elem = XmlNames.Attribute(node, tagName, _localNames);
-                }
-                else if (node.ChildNodes.Count > 1 || (node.ChildNodes.Count == 1 && node.ChildNodes[0].NodeType != XmlNodeType.Text))
-                {
-                    elem = XmlNames.FirstChild(node, tagName, _localNames);
-                    if (elem == null && isRecordList) 
-                    {   // allow searching in sequence mode for recordlists
-                        elem = node;
-                    }
-                }
-                else
-                {   //if node does not contain any child elements or just contains text, this means that we are not searching for
-                    //a child but for the value of the element itself, this condition allow us to do this
-                    elem = node;
-
-                    // an XML attribute is the value of a basic attribute only, never a record or a list
-                    XmlAttribute xmlAttribute = isRecord || isRecordList ? null : XmlNames.Attribute(node, tagName, _localNames);
-                    if (xmlAttribute != null && !string.IsNullOrEmpty(xmlAttribute.InnerXml))
-                    {
-                        elem = xmlAttribute;
-                    }
-                }
-
-                // Check for node not found or empty
-                if (!useContent)
-                {
-                    if (elem == null || string.IsNullOrEmpty(elem.InnerXml))
-                    {
-                        if (isRecord || isRecordList)
-                        {
-                            if (elem == null || XmlNames.AttributeCount(elem, _localNames) == 0)
-                                continue;
-                        }
-                        else
-                        {
-                            //Try to look into the attributes, if there is no node
-                            XmlAttribute xmlAttribute = XmlNames.Attribute(node, tagName, _localNames);
-                            if (xmlAttribute != null && !string.IsNullOrEmpty(xmlAttribute.InnerXml))
-                            {
-                                elem = xmlAttribute;
-                            }
-                            else
-                            {
-                                continue;
-                            }
-                        }
-                    }
-                }
-
+                // a record or list named with the AttributePrefix or the ContentPrefix is not read (the
+                // prefixes have a meaning for basic attributes only)
+                if ((isRecord || isRecordList) && (IsContent(config, tagName) || IsXmlAttribute(config, tagName)))
+                    continue;
                 if (isRecord)
                 {
-                    _config.TypeMapper.GetSimpleRecordInfo(curField.GetValue(structValue) as IRecord, out string childRecName, out ISimpleRecord childActualRecordType);
-
-                    XmlSerializerAttributeConfig childConfig = _config.GetConfig(parentHierarchy + "/" + childRecName);
-                    childRecName = string.IsNullOrEmpty(childConfig.EffectiveName) ? childRecName : childConfig.EffectiveName;
-
-                    if (elem.ChildNodes.Count == 1 && XmlNames.Matches(elem.ChildNodes[0], childRecName, _localNames))
-                        elem = elem.ChildNodes[0];
-
-                    IRecord curRec = _config.TypeMapper.GetEmptyRecord(curField.FieldType);
-                    LoadRecord(curRec, elem, parentHierarchy + "/" + recName);
-                    curField.SetValue(structValue, curRec);
+                    LoadNestedRecord(structValue, curField, node, config, attName, tagName, hierarchy);
+                    continue;
                 }
-                else if (isRecordList)
+                if (isRecordList)
                 {
-                    object rlValue = curField.GetValue(structValue);
+                    LoadNestedList(structValue, curField, node, config, shape, attName, tagName, hierarchy);
+                    continue;
+                }
 
-                    IRecord childEmptyRec = _config.TypeMapper.GetEmptyRecord((RecordList)rlValue);
-
-                    _config.TypeMapper.GetSimpleRecordInfo(childEmptyRec, out string childRecName, out ISimpleRecord childActualRecordType);
-
-
-                    XmlSerializerAttributeConfig childConfig = _config.GetConfig(parentHierarchy + "/" + childRecName);
-                    childRecName = string.IsNullOrEmpty(childConfig.EffectiveName) ? childRecName : childConfig.EffectiveName;
-
-                    this.Deserialize(XmlNames.ChildElements(elem, childRecName, _localNames), rlValue as RecordList, parentHierarchy + "/" + recName, true);
-                    RecordList resultList = (RecordList)rlValue;
-                    if (resultList.Empty) //if the resultList is empty maybe the records are in sequence, lets try to retreive them by tagName
-                    {                     //like the case of records, therefore we cannot validate record the name
-                        this.Deserialize(XmlNames.ChildElements(elem.ParentNode, tagName, _localNames), rlValue as RecordList, parentHierarchy, false);
-                    }
+                string textVal;
+                if (IsContent(config, tagName))
+                {
+                    textVal = XmlNames.DirectText(node).Trim();
+                }
+                else if (IsXmlAttribute(config, tagName))
+                {
+                    XmlAttribute xmlAttribute = XmlNames.Attribute(node, tagName.Substring(config.AttributePrefix.Length), _localNames);
+                    textVal = xmlAttribute == null ? null : xmlAttribute.Value;
+                }
+                else if (textOnly)
+                {
+                    XmlAttribute xmlAttribute = XmlNames.Attribute(node, tagName, _localNames);
+                    textVal = xmlAttribute != null && !IsBlank(xmlAttribute.Value, curField.FieldType) ? xmlAttribute.Value : TextOf(node);
                 }
                 else
                 {
-                    object val = null;
-                    string textVal = useContent ? elem.Value.Trim() : TextOf(elem);
-                    try {
-                        val = _config.TypeMapper.StringToType(textVal, curField.FieldType) ;
-                    } catch (Exception ex) {
-                        if (!_showValues)
-                            // the inner exception's message can hold the value too, so it is left out
-                            throw new ApplicationException("Unable to convert xml value to structure type. Element: " + attName + "; Type: " + TypeName(curField.FieldType)
-                                + " - set the ShowXmlInLogs input to True for more details");
-                        throw new ApplicationException("Unable to convert xml value to structure type. Element: " + attName + "; Value: " + XmlDateTimeConverter.EchoValue(textVal) + "; Error:" + ex.Message, ex);
+                    XmlNode elem = XmlNames.FirstChild(node, tagName, _localNames);
+                    textVal = elem == null ? null : TextOf(elem);
+                    if (IsBlank(textVal, curField.FieldType))
+                    {   // no element, or one without a value: an XML attribute of the record with the name
+                        XmlAttribute xmlAttribute = XmlNames.Attribute(node, tagName, _localNames);
+                        if (xmlAttribute != null)
+                            textVal = xmlAttribute.Value;
                     }
-
-                    curField.SetValue(structValue, val);
                 }
+
+                if (IsBlank(textVal, curField.FieldType))
+                    continue;
+
+                object val = null;
+                try {
+                    val = _config.TypeMapper.StringToType(textVal, curField.FieldType) ;
+                } catch (Exception ex) {
+                    if (!_showValues)
+                        // the inner exception's message can hold the value too, so it is left out
+                        throw new ApplicationException("Unable to convert xml value to structure type. Element: " + attName + "; Type: " + TypeName(curField.FieldType)
+                            + " - set the ShowXmlInLogs input to True for more details");
+                    throw new ApplicationException("Unable to convert xml value to structure type. Element: " + attName + "; Value: " + XmlDateTimeConverter.EchoValue(textVal) + "; Error:" + ex.Message, ex);
+                }
+
+                curField.SetValue(structValue, val);
             }
 
             if (recordTypeSubfield != null) {
                 recordTypeSubfield.SetValue(rec, structValue);
+            }
+        }
+
+        // A nested record is read only from its own element (see the table above LoadRecord).
+        private void LoadNestedRecord(ISimpleRecord structValue, FieldInfo curField, XmlNode node, XmlSerializerAttributeConfig config,
+            string attName, string tagName, string hierarchy)
+        {
+            XmlNode elem = XmlNames.FirstChild(node, tagName, _localNames);
+            if (elem == null || (!elem.HasChildNodes && XmlNames.AttributeCount(elem, _localNames) == 0))
+                return;
+
+            _config.TypeMapper.GetSimpleRecordInfo(curField.GetValue(structValue) as IRecord, out string childRecName, out ISimpleRecord childStruct);
+            XmlSerializerAttributeConfig childConfig = _config.GetConfig(hierarchy + "/" + childRecName);
+            string childName = string.IsNullOrEmpty(childConfig.EffectiveName) ? childRecName : childConfig.EffectiveName;
+
+            XmlNode inner = XmlNames.SingleChildElement(elem);
+            if (inner != null && XmlNames.Matches(inner, childName, _localNames))
+            {
+                if (config.RecordMode(attName) == ERecordMode.Child)
+                    elem = inner;
+                // Sequence: the element is the record, unless it is shaped like a Child-mode wrapper
+                else if (XmlNames.AttributeCount(elem, _localNames) == 0 && XmlNames.DirectText(elem).Trim().Length == 0
+                    && !Shape(childStruct, childConfig).HasElement(inner, null, _localNames))
+                    elem = inner;
+            }
+
+            IRecord curRec = _config.TypeMapper.GetEmptyRecord(curField.FieldType);
+            LoadRecord(curRec, elem, hierarchy);
+            curField.SetValue(structValue, curRec);
+        }
+
+        // A nested list's items (see the table above LoadRecord).
+        private void LoadNestedList(ISimpleRecord structValue, FieldInfo curField, XmlNode node, XmlSerializerAttributeConfig config, RecordShape shape,
+            string attName, string tagName, string hierarchy)
+        {
+            RecordList rlValue = (RecordList)curField.GetValue(structValue);
+            IRecord childEmptyRec = _config.TypeMapper.GetEmptyRecord(rlValue);
+            _config.TypeMapper.GetSimpleRecordInfo(childEmptyRec, out string childRecName, out ISimpleRecord childStruct);
+            XmlSerializerAttributeConfig childConfig = _config.GetConfig(hierarchy + "/" + childRecName);
+            string childName = string.IsNullOrEmpty(childConfig.EffectiveName) ? childRecName : childConfig.EffectiveName;
+
+            XmlNode elem = XmlNames.FirstChild(node, tagName, _localNames);
+            if (elem != null)
+            {
+                List<XmlNode> items = XmlNames.ChildElements(elem, childName, _localNames);
+                if (items.Count > 0)
+                {
+                    this.Deserialize(items, rlValue, hierarchy, true);
+                    return;
+                }
+                // repeated elements named after the attribute, each one an item, if it holds a value of it
+                RecordShape childShape = Shape(childStruct, childConfig);
+                List<XmlNode> repeated = new List<XmlNode>();
+                foreach (XmlNode candidate in XmlNames.ChildElements(node, tagName, _localNames))
+                {
+                    if (childShape.HoldsValue(candidate, _localNames))
+                        repeated.Add(candidate);
+                }
+                this.Deserialize(repeated, rlValue, hierarchy, false);
+                return;
+            }
+
+            // items without a wrapper; in Child mode not when they are the element of another attribute
+            if (config.RecordListMode(attName) == ERecordListMode.Child && shape.HasElement(childName, tagName, _localNames))
+                return;
+            this.Deserialize(XmlNames.ChildElements(node, childName, _localNames), rlValue, hierarchy, true);
+        }
+
+        private static bool IsBlank(string value, Type type)
+        {
+            return type == typeof(string) ? string.IsNullOrEmpty(value) : string.IsNullOrWhiteSpace(value);
+        }
+
+        private static bool IsContent(XmlSerializerAttributeConfig config, string tagName)
+        {
+            return !string.IsNullOrEmpty(config.ContentPrefix) && tagName.StartsWith(config.ContentPrefix, StringComparison.Ordinal);
+        }
+
+        private static bool IsXmlAttribute(XmlSerializerAttributeConfig config, string tagName)
+        {
+            return !string.IsNullOrEmpty(config.AttributePrefix) && tagName.StartsWith(config.AttributePrefix, StringComparison.Ordinal);
+        }
+
+        // The platform's attributes of a structure: its ss fields
+        private static IEnumerable<FieldInfo> Fields(ISimpleRecord structValue)
+        {
+            foreach (FieldInfo curField in structValue.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                if (curField.FieldType.IsSerializable && curField.Name.TrimStart('_').StartsWith("ss", StringComparison.Ordinal))
+                    yield return curField;
+            }
+        }
+
+        // The attribute's name: the field's without the platform's ss prefix
+        private static string AttributeName(FieldInfo curField)
+        {
+            string attName = curField.Name.TrimStart('_');
+            return attName.StartsWith("ss", StringComparison.Ordinal) ? attName.Substring(2) : attName;
+        }
+
+        // The names a record is read from, with its configuration
+        private static RecordShape Shape(ISimpleRecord structValue, XmlSerializerAttributeConfig config)
+        {
+            RecordShape shape = new RecordShape();
+            foreach (FieldInfo curField in Fields(structValue))
+            {
+                bool nested = typeof(RecordList).IsAssignableFrom(curField.FieldType) || curField.FieldType.GetInterface("IRecord") != null;
+                string tagName = config.AttributeName(AttributeName(curField));
+                if (IsContent(config, tagName))
+                {
+                    if (!nested)
+                        shape.HasContent = true;
+                }
+                else if (IsXmlAttribute(config, tagName))
+                {
+                    if (!nested)
+                        shape.XmlAttributes.Add(tagName.Substring(config.AttributePrefix.Length));
+                }
+                else
+                {
+                    shape.Elements.Add(tagName);
+                    if (!nested)
+                        shape.XmlAttributes.Add(tagName);
+                }
+            }
+            return shape;
+        }
+
+        private sealed class RecordShape
+        {
+            // a Cont_ attribute takes the record element's text
+            public bool HasContent;
+            // the elements of its attributes: basic attributes, records and lists
+            public readonly List<string> Elements = new List<string>();
+            // the XML attributes it reads: Attr_ attributes, and basic attributes that have no element
+            public readonly List<string> XmlAttributes = new List<string>();
+
+            // whether one of its attributes is read from an element with this name, other than `except`
+            public bool HasElement(XmlNode element, string except, bool localNames)
+            {
+                foreach (string name in Elements)
+                {
+                    if (name != except && XmlNames.Matches(element, name, localNames))
+                        return true;
+                }
+                return false;
+            }
+
+            public bool HasElement(string elementName, string except, bool localNames)
+            {
+                foreach (string name in Elements)
+                {
+                    if (name != except && (localNames ? XmlNames.LocalPart(name) == XmlNames.LocalPart(elementName) : name == elementName))
+                        return true;
+                }
+                return false;
+            }
+
+            // whether a record read from this element would get a value: a child element or an XML attribute
+            // it reads, or text that it takes
+            public bool HoldsValue(XmlNode element, bool localNames)
+            {
+                bool hasChildElement = false;
+                for (XmlNode child = element.FirstChild; child != null; child = child.NextSibling)
+                {
+                    if (child.NodeType != XmlNodeType.Element)
+                        continue;
+                    hasChildElement = true;
+                    if (HasElement(child, null, localNames))
+                        return true;
+                }
+                foreach (string name in XmlAttributes)
+                {
+                    XmlAttribute attribute = XmlNames.Attribute(element, name, localNames);
+                    if (attribute != null && attribute.Value.Length > 0)
+                        return true;
+                }
+                return (HasContent || !hasChildElement) && XmlNames.DirectText(element).Trim().Length > 0;
             }
         }
 
@@ -309,6 +457,54 @@ namespace OutSystems.NssXmlRecords
                     return child;
             }
             return null;
+        }
+
+        // Whether the node has a child element: comments, processing instructions, text and CDATA are not
+        internal static bool HasChildElement(XmlNode node)
+        {
+            for (XmlNode child = node.FirstChild; child != null; child = child.NextSibling)
+            {
+                if (child.NodeType == XmlNodeType.Element)
+                    return true;
+            }
+            return false;
+        }
+
+        // The node's only child element, or null when it has none or more than one
+        internal static XmlNode SingleChildElement(XmlNode node)
+        {
+            XmlNode found = null;
+            for (XmlNode child = node.FirstChild; child != null; child = child.NextSibling)
+            {
+                if (child.NodeType != XmlNodeType.Element)
+                    continue;
+                if (found != null)
+                    return null;
+                found = child;
+            }
+            return found;
+        }
+
+        // The text and CDATA directly in the node, in document order (not the text of its child elements)
+        internal static string DirectText(XmlNode node)
+        {
+            string text = string.Empty;
+            System.Text.StringBuilder more = null;
+            for (XmlNode child = node.FirstChild; child != null; child = child.NextSibling)
+            {
+                XmlNodeType type = child.NodeType;
+                if (type != XmlNodeType.Text && type != XmlNodeType.CDATA && type != XmlNodeType.Whitespace && type != XmlNodeType.SignificantWhitespace)
+                    continue;
+                if (text.Length == 0 && more == null)
+                    text = child.Value;
+                else
+                {
+                    if (more == null)
+                        more = new System.Text.StringBuilder(text);
+                    more.Append(child.Value);
+                }
+            }
+            return more == null ? text : more.ToString();
         }
 
         // The child elements with the name, in document order
