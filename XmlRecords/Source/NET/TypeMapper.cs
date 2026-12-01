@@ -30,31 +30,30 @@ namespace OutSystems.NssXmlRecords
                 defaultConfig.ssTypeTimeFormat);
 
         }
-        public string TypeToString(object value)
+        /// <summary>
+        /// The text a basic value is written as, not yet escaped for XML (the writer escapes it for where
+        /// it goes: element text or an XML attribute). Binary Data is base64 (BUG-23); lists of a basic
+        /// type get their own text in the writer (BUG-24).
+        /// </summary>
+        public string ValueText(object value)
         {
             if (value == null)
                 return string.Empty;
+            if (value is string)
+                return (string)value;
             if (value is int)
                 return ((int)value).ToString(CultureInfo.InvariantCulture);
             if (value is long)
                 return ((long)value).ToString(CultureInfo.InvariantCulture);
+            if (value is bool)
+                return (bool)value ? "true" : "false";
             if (value is DateTime)
-            {
-                return _dateTimeConverter.ToXml((DateTime)value);
-            }
-            else if (value is Decimal)
-            {
-                return SecurityElement.Escape(((Decimal)value).ToString(new CultureInfo(_decimalCulture)));
-            }
-            else if (value is byte[])
-            {
-                // xs:base64Binary; an empty Binary Data is empty text
-                return Convert.ToBase64String((byte[])value);
-            }
-            else
-            {
-                return SecurityElement.Escape(value.ToString());
-            }
+                return _dateTimeConverter.ToText((DateTime)value);
+            if (value is Decimal)
+                return ((Decimal)value).ToString(new CultureInfo(_decimalCulture));
+            if (value is byte[])
+                return Convert.ToBase64String((byte[])value); // xs:base64Binary; an empty Binary Data is empty text
+            return value.ToString();
         }
 
         public object StringToType(string value, Type t)
@@ -306,7 +305,8 @@ namespace OutSystems.NssXmlRecords
             _timeFormats = FormatList.Create(timeFormats, DefaultTimeFormats, DefaultTimeOutputFormat, DefaultTimeDescription);
         }
 
-        public string ToXml(DateTime value)
+        /// <summary>The value's text in the output format (empty for the null date), not escaped.</summary>
+        public string ToText(DateTime value)
         {
             if (value == NullDate || value == DateTime.MinValue)
                 return string.Empty;
@@ -319,7 +319,7 @@ namespace OutSystems.NssXmlRecords
             else
                 format = _dateTimeFormats.OutputFormat;
 
-            return System.Security.SecurityElement.Escape(value.ToString(format, CultureInfo.InvariantCulture));
+            return value.ToString(format, CultureInfo.InvariantCulture);
         }
 
         public DateTime FromXml(string value)

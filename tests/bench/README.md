@@ -82,7 +82,7 @@ ar-SA, invariant). Four kinds of call take turns:
 |---|---|
 | W | RecordToXml / RecordListToXml |
 | R | XmlToRecordList, on generated XML (elements, XML attributes, text content, missing, repeated and unknown elements, comments, CDATA, namespaces, a DTD, broken XML) and on what the writer returns |
-| C | the ExcludeIfNull clean-up (`ClearXmlEmptyElements`) on generated XML, well formed or not |
+| C | the ExcludeIfNull clean-up (`ClearXmlEmptyElements`) on generated XML, well formed or not; 2.1 has no clean-up, so its C lines say `NONE` and differ from those of 2.0.x |
 | N | the IgnoreXmlDeclarationAndNS strip (`ClearXmlNamespaces`) on generated text |
 
 C and N call the two private methods by reflection, because a whole-document text pass is where a
@@ -91,7 +91,7 @@ rewrite is most likely to differ on unusual input; they must keep their names an
 earlier builds. To compare a 2.1 build with an earlier one, use `--only read` and expect differences only
 in XML with namespaces or prefixes (KI-05, KI-30).
 
-Options: `--only write|read|clean|strip`, `--from n`, `--verbose` (adds the inputs to each line), and
+Options: `--only write|read|clean|strip`, `--from n`, `--verbose` (adds the inputs to each line, and for a write the XmlConfig and DefaultConfig), and
 `--threads n`: the same calls on n threads at once, written in the same order. Its output must be
 identical to a run with one thread, which is how the extension's shared caches are checked:
 

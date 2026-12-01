@@ -40,6 +40,11 @@ public static class RecordListToXmlTests
                 "    <Attribute2>B</Attribute2>", "  </Test>", "</RecordList>"),
             XR.ListToXml(TwoTests(), XR.NoConfig(), XR.Defaults(), true));
 
+        // KI-03: the clean-up removed every empty element, <RecordList> too
+        TestLog.Eq("records whose values are all empty, platform defaults, root node: an empty element per record",
+            XR.Lines("<RecordList>", "  <Test />", "  <Test />", "</RecordList>"),
+            XR.ListToXml(TD.Tests(new RCTestRecord(null), new RCTestRecord(null)), XR.NoConfig(), XR.Defaults(), true));
+
         TestLog.Eq("two records, ExcludeIfNull False, no root node: records one after the other",
             "<Test>\r\n\t<Attribute1>a</Attribute1>\r\n\t<Attribute2></Attribute2>\r\n\t<Attribute3></Attribute3>\r\n\t<Attribute4></Attribute4>\r\n</Test>\r\n"
             + "<Test>\r\n\t<Attribute1>b</Attribute1>\r\n\t<Attribute2>B</Attribute2>\r\n\t<Attribute3></Attribute3>\r\n\t<Attribute4></Attribute4>\r\n</Test>\r\n",
@@ -87,9 +92,10 @@ public static class RecordListToXmlTests
             XR.ListToXml(one, XR.NoConfig(), decl, true));
 
         RLRecordXmlConfigRecordList cfg = XR.Config(XR.Record("Test", "Item", "urn:i"));
-        TestLog.Eq("root node with EffectiveName and Namespace on the records, zero-initialized config",
-            "<RecordList>" + XR.NL + "<Item xmlns=\"urn:i\"><Attribute1>a</Attribute1><Attribute2></Attribute2><Attribute3></Attribute3><Attribute4></Attribute4></Item>"
-            + "<Item xmlns=\"urn:i\"><Attribute1>b</Attribute1><Attribute2>B</Attribute2><Attribute3></Attribute3><Attribute4></Attribute4></Item></RecordList>" + XR.NL,
+        // KI-04: the zero-initialized config has Indentation False, so no line breaks either
+        TestLog.Eq("root node with EffectiveName and Namespace on the records, zero-initialized config: one line",
+            "<RecordList><Item xmlns=\"urn:i\"><Attribute1>a</Attribute1><Attribute2></Attribute2><Attribute3></Attribute3><Attribute4></Attribute4></Item>"
+            + "<Item xmlns=\"urn:i\"><Attribute1>b</Attribute1><Attribute2>B</Attribute2><Attribute3></Attribute3><Attribute4></Attribute4></Item></RecordList>",
             XR.ListToXml(TwoTests(), cfg, XR.Zero(), true));
     }
 

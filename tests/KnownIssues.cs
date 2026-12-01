@@ -42,12 +42,16 @@ public static class KnownIssues
         new[] { "KI-02", Fixed, "ValuesAndConfigTests", "Binary Data that isn't base64: ApplicationException naming Blob (inner FormatException)" },
         new[] { "KI-02", Fixed, "ValuesAndConfigTests", "ShowXmlInLogs False: a Binary Data error names the element and type, not the value" },
 
-        new[] { "KI-03", Open, "RecordToXmlTests", "a record whose values are all empty, platform defaults: an empty record element" },
-        new[] { "KI-03", Open, "ConfigTests", "attribute ExcludeIfNull False keeps its empty element when DefaultConfig ExcludeIfNull is True" },
+        new[] { "KI-03", Fixed, "RecordToXmlTests", "a record whose values are all empty, platform defaults: an empty record element" },
+        new[] { "KI-03", Fixed, "ConfigTests", "attribute ExcludeIfNull False keeps its empty element when DefaultConfig ExcludeIfNull is True" },
+        new[] { "KI-03", Fixed, "ConfigTests", "an empty list with attribute ExcludeIfNull False keeps its wrapper (platform defaults)" },
+        new[] { "KI-03", Fixed, "ConfigTests", "an empty nested record with attribute ExcludeIfNull False keeps its element (platform defaults)" },
+        new[] { "KI-03", Fixed, "RecordListToXmlTests", "records whose values are all empty, platform defaults, root node: an empty element per record" },
 
-        new[] { "KI-04", Open, "ConfigTests", "Indentation False with the platform defaults otherwise: not formatted" },
-        new[] { "KI-04", Open, "RecordListToXmlTests", "root node, Indentation False, ExcludeIfNull False: one line" },
-        new[] { "KI-04", Open, "RecordListToXmlTests", "root node, Indentation False, platform defaults otherwise: one line" },
+        new[] { "KI-04", Fixed, "ConfigTests", "Indentation False with the platform defaults otherwise: not formatted" },
+        new[] { "KI-04", Fixed, "RecordListToXmlTests", "root node, Indentation False, ExcludeIfNull False: one line" },
+        new[] { "KI-04", Fixed, "RecordListToXmlTests", "root node, Indentation False, platform defaults otherwise: one line" },
+        new[] { "KI-04", Fixed, "RecordListToXmlTests", "root node with EffectiveName and Namespace on the records, zero-initialized config: one line" },
 
         new[] { "KI-05", Fixed, "XmlToRecordListTests", "round trip, Namespace of the order" },
         new[] { "KI-05", Fixed, "XmlToRecordListTests", "round trip, Namespace of the list items" },
@@ -65,8 +69,10 @@ public static class KnownIssues
 
         new[] { "KI-08", Open, "RecordToXmlTests", "a record with two structures also writes the second one (Customer Zed)" },
 
-        new[] { "KI-09", Open, "RecordToXmlTests", "a control character gives well-formed XML or a clear error (ExcludeIfNull False)" },
-        new[] { "KI-09", Open, "RecordToXmlTests", "a control character gives well-formed XML or a clear error (platform defaults)" },
+        new[] { "KI-09", Fixed, "RecordToXmlTests", "a control character gives well-formed XML or a clear error (ExcludeIfNull False)" },
+        new[] { "KI-09", Fixed, "RecordToXmlTests", "a control character gives well-formed XML or a clear error (platform defaults)" },
+        new[] { "KI-09", Fixed, "RecordToXmlTests", "a control character: the error names the attribute, the record and the character" },
+        new[] { "KI-09", Fixed, "RecordToXmlTests", "an unpaired surrogate (half of an emoji): ApplicationException" },
 
         new[] { "KI-10", Fixed, "DateTimeTests", "the null date written with Z stays the null date" },
         new[] { "KI-10", Fixed, "DateTimeTests", "the null date written with +05:00 stays the null date" },
@@ -201,9 +207,9 @@ public static class KnownIssues
         new[] { "KI-77", Fixed, "Backlog21Tests", "a comment alone keeps a Decimal's default" },
         new[] { "KI-77", Fixed, "Backlog21Tests", "a CDATA section of a space keeps a Boolean's default" },
 
-        new[] { "KI-65", Open, "Backlog21Tests", "NullableValue \"false\" (the text written) leaves out a Boolean false" },
-        new[] { "KI-65", Open, "Backlog21Tests", "NullableValue \"0\" leaves out a Decimal 0.0 (compared by value)" },
-        new[] { "KI-65", Open, "Backlog21Tests", "pt-PT thread culture: NullableValue \"1,5\" doesn't leave out a Decimal written 1.5" },
+        new[] { "KI-44", Fixed, "Backlog21Tests", "NullableValue \"false\" (the text written) leaves out a Boolean false" },
+        new[] { "KI-44", Fixed, "Backlog21Tests", "NullableValue \"0\" leaves out a Decimal 0.0 (compared by value)" },
+        new[] { "KI-44", Fixed, "Backlog21Tests", "pt-PT thread culture: NullableValue \"1,5\" doesn't leave out a Decimal written 1.5" },
 
 
         new[] { "KI-50", Fixed, "ValuesAndConfigTests", "RecordName with spaces around it (\" Order \") applies" },
@@ -261,6 +267,38 @@ public static class KnownIssues
         new[] { "KI-77", Fixed, "ReaderLookupTests", "a Decimal element holding only a comment keeps the default" },
         new[] { "KI-77", Fixed, "ReaderLookupTests", "a Boolean in a CDATA section of one space keeps the default" },
         new[] { "KI-77", Fixed, "ReaderLookupTests", "a Boolean XML attribute of spaces keeps the default" },
+
+        new[] { "KI-40", Fixed, "RecordToXmlTests", "an XML attribute declared after a list whose items have a Namespace goes on its own element (ExcludeIfNull False)" },
+        new[] { "KI-40", Fixed, "RecordToXmlTests", "an XML attribute declared after a list whose items have a Namespace goes on its own element (platform defaults)" },
+        new[] { "KI-40", Fixed, "RecordToXmlTests", "an XML attribute declared after a value ending in ' xmlns=': well-formed XML" },
+        new[] { "KI-40", Fixed, "XmlToRecordListTests", "round trip, an XML attribute declared after a list whose items have a Namespace, ExcludeIfNull False" },
+        new[] { "KI-40", Fixed, "XmlToRecordListTests", "round trip, an XML attribute declared after a list whose items have a Namespace, platform defaults" },
+
+        new[] { "KI-41", Fixed, "RecordToXmlTests", "non-ASCII text, tab and LF are written as is, CR as &#13; (ExcludeIfNull False)" },
+        new[] { "KI-41", Fixed, "RecordToXmlTests", "a CRLF inside Text is written as &#13; and a new line with the platform defaults" },
+        new[] { "KI-41", Fixed, "RecordToXmlTests", "tab, CR and LF in an XML attribute are character references (ExcludeIfNull False)" },
+        new[] { "KI-41", Fixed, "RecordToXmlTests", "tab, CR and LF in an XML attribute are character references (platform defaults)" },
+        new[] { "KI-41", Fixed, "RecordToXmlTests", "a lone CR in text is a character reference (ExcludeIfNull False)" },
+        new[] { "KI-41", Fixed, "XmlToRecordListTests", "round trip, tab, CR and LF in an XML attribute, platform defaults" },
+        new[] { "KI-41", Fixed, "XmlToRecordListTests", "round trip, CR LF, a lone CR and LF in text, platform defaults" },
+
+        new[] { "KI-42", Fixed, "ConfigTests", "a Namespace with & is escaped (ExcludeIfNull False)" },
+        new[] { "KI-42", Fixed, "ConfigTests", "a Namespace with & is escaped (platform defaults)" },
+        new[] { "KI-42", Fixed, "ConfigTests", "a quote in a Namespace is escaped: no XML attribute is added" },
+        new[] { "KI-42", Fixed, "ConfigTests", "AddDeclaration on a zero-initialized config: version 1.0, blank encoding and standalone left out" },
+        new[] { "KI-42", Fixed, "ConfigTests", "AddDeclaration with a blank Standalone: left out" },
+        new[] { "KI-42", Fixed, "ConfigTests", "an XML declaration Encoding that isn't an encoding name: ApplicationException that names it" },
+
+        new[] { "KI-43", Fixed, "ConfigTests", "an EffectiveName that isn't an XML name: ApplicationException that names it (ExcludeIfNull False)" },
+        new[] { "KI-43", Fixed, "ConfigTests", "an EffectiveName that isn't an XML name: ApplicationException that names it (platform defaults)" },
+        new[] { "KI-43", Fixed, "ConfigTests", "an AttributeName that isn't an XML name: ApplicationException that names it" },
+        new[] { "KI-43", Fixed, "ConfigTests", "two attributes written as the same XML attribute: ApplicationException" },
+
+        new[] { "KI-44", Fixed, "ConfigTests", "NullableValue \"false\" (the text written) leaves out a Boolean false" },
+        new[] { "KI-44", Fixed, "ConfigTests", "NullableValue \"0\" leaves out a Decimal 0.0 (compared by value)" },
+        new[] { "KI-44", Fixed, "ConfigTests", "NullableValue \"0.00\" leaves out an Integer 0 (compared by value)" },
+        new[] { "KI-44", Fixed, "ConfigTests", "NullableValue with the en-US text of a date doesn't match it (the thread culture isn't used)" },
+        new[] { "KI-44", Fixed, "ConfigTests", "pt-PT thread culture: NullableValue \"1,5\" doesn't match an Amount written 1.5" },
 
         new[] { "KI-26", Fixed, "XmlToRecordListTests", "malformed XML, ShowXmlInLogs False: generic message without the XML" },
         new[] { "KI-26", Fixed, "XmlToRecordListTests", "empty XML: ApplicationException" },
