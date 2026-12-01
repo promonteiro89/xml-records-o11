@@ -540,10 +540,10 @@ The converted value is cut after 100 characters. "Element" is the structure's at
 
 | Per 1,000 records | XML | RecordListToXml | XmlToRecordList |
 |---|---|---|---|
-| Flat records: 14 attributes, mostly dates | about 0.45 MB | about 0.04 s | about 0.06 s |
-| Orders: 9 attributes, a customer with an address, and 20 lines of 10 attributes | about 7.8 MB | about 0.6 s | about 0.9 s |
+| Flat records: 14 attributes, mostly dates | about 0.45 MB | about 0.006 s | about 0.009 s |
+| Orders: 9 attributes, a customer with an address, and 20 lines of 10 attributes | about 7.8 MB | about 0.12 s | about 0.16 s |
 
-For the orders, each call also allocates about 0.5 GB in total along the way. Time grows in line with the size: 10,000 orders (78 MB of XML) took about 6.5 s to write and 9 s to read. The defaults were used, with AddRootNode True; an XmlConfig with renames and a namespace changed little. A server running the .NET Framework will give other numbers, so measure with your own data before you send tens of thousands of records in one call. Splitting a large list into pages of a few thousand keeps each call short.
+For the orders, writing allocates about 165 MB in total along the way, and reading about 65 MB. Time grows in line with the size: 10,000 orders (78 MB of XML) took about 1.3 s to write and 1.6 s to read. The defaults were used, with AddRootNode True; an XmlConfig with renames and a namespace changed little. A server running the .NET Framework will give other numbers, so measure with your own data before you send tens of thousands of records in one call. Splitting a large list into pages of a few thousand keeps each call short.
 
 ---
 
