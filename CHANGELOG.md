@@ -4,6 +4,22 @@ Releases of this repository, newest first. The `.xif` of each release is attache
 
 The Forge's 1.6.16 and 1.6.17 packages are earlier uploads with the same DLL, from before this repository. Release 2.0.0 here is newer than both, and the first one from this repository.
 
+## 2.1.0 (unreleased)
+
+Reading XML is safe with input from outside, and errors keep values out of the logs.
+
+- `XmlToRecordList` processed a DOCTYPE in the XML. The entities it declared were expanded, nested, up to 10,000,000 characters, so a few hundred bytes of input could use a lot of memory and CPU. A DOCTYPE is now skipped and no external DTD is fetched. A reference to an entity it declares makes the XML fail to load. Character references such as `&#65;` are still read (KI-28).
+- The XML declaration, a DOCTYPE, a comment, a processing instruction or text before the records, or between them inside `<RecordList>`, was taken as a record. It threw "The current node (xml) does not match the record definition", or `NullReferenceException` for a DOCTYPE named like the record. `<!DOCTYPE RecordList ...>` before `<RecordList>` gave no records and no error. The records are now the root element, or the elements inside a `<RecordList>` root, and everything else around them is skipped (KI-27).
+- With IgnoreXmlDeclarationAndNS True, the XML was cut up to the first `?>` even when it had no declaration, so a value holding `?>` made it fail to load. Only a declaration at the start is now removed (KI-27).
+- With ShowXmlInLogs False, a value that couldn't be converted was still put in the error message and in its inner exception. The message now names only the element and its type, for example `Element: Number; Type: Integer`, and has no inner exception. With ShowXmlInLogs True the value is shown as before, cut after 100 characters (KI-29).
+- With an EffectiveName set, "does not match the record definition" named only the structure. It now also names the EffectiveName expected (KI-29).
+
+Behaviour changes: check these before upgrading.
+
+- XML whose content uses an entity declared in its own DOCTYPE no longer loads. The five XML entities (`&amp;`, `&lt;` and the rest) and character references are not affected.
+- Comments, the declaration and processing instructions around the records no longer throw, whatever BypassComments and IgnoreXmlDeclarationAndNS say.
+- With ShowXmlInLogs False, a conversion error no longer carries the value or an inner exception. Code that read the value from the message needs ShowXmlInLogs True.
+
 ## 2.0.1 (2026-11-30)
 
 A hotfix for the package and for calls that threw, crashed or lost data.

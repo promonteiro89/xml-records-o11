@@ -14,6 +14,8 @@ public static class XmlToRecordListTests
         NestedRecordsAndLists();
         Options();
         InvalidXml();
+        DeclarationsAndDtds();
+        ErrorMessages();
         RoundTrips();
     }
 
@@ -85,7 +87,7 @@ public static class XmlToRecordListTests
         TestLog.Eq("<Test>abc</Test>: every attribute is read from the element's text", "1:{abc,abc,abc,abc}",
             TD.Show(TD.ReadTests("<Test>abc</Test>", XR.NoConfig(), XR.Defaults())));
         TestLog.Throws("<AllTypes>abc</AllTypes>: the text is also tried as an Integer, ApplicationException",
-            XR.Throws(delegate { TD.ReadAllTypes("<AllTypes>abc</AllTypes>", XR.Defaults()); }),
+            XR.Throws(delegate { TD.ReadAllTypes("<AllTypes>abc</AllTypes>", XR.Defaults(), true); }),
             typeof(ApplicationException), "Element: Number; Value: abc;");
         TestLog.Eq("elements that are not attributes of the record are ignored", "1:{a,,,}",
             TD.Show(TD.ReadTests("<Test><Zzz>q</Zzz><Attribute1>a</Attribute1></Test>", XR.NoConfig(), XR.Defaults())));
@@ -135,9 +137,8 @@ public static class XmlToRecordListTests
             typeof(ApplicationException), "The current node (Items) does not match the record definition (Test)");
         TestLog.Eq("an empty <RecordList> gives no records", "0:", TD.Show(Read("<RecordList></RecordList>", false, "", true, false, false)));
 
-        TestLog.Throws("an XML declaration with IgnoreXmlDeclarationAndNS False is taken as a record, ApplicationException",
-            XR.Throws(delegate { Read("<?xml version=\"1.0\"?>" + one, false, "", true, false, false); }),
-            typeof(ApplicationException), "The current node (xml) does not match the record definition (Test)");
+        TestLog.Eq("an XML declaration with IgnoreXmlDeclarationAndNS False is not a record", "1:{a,,,}",
+            TryRead("<?xml version=\"1.0\"?>" + one, false, "", true, false, false));
         TestLog.Eq("IgnoreXmlDeclarationAndNS True skips the declaration", "1:{a,,,}", TD.Show(Read("<?xml version=\"1.0\"?>\r\n" + one, true, "", true, false, false)));
         TestLog.Eq("a default namespace is read without IgnoreXmlDeclarationAndNS", "1:{a,,,}",
             TD.Show(Read("<Test xmlns=\"urn:x\"><Attribute1>a</Attribute1></Test>", false, "", true, false, false)));
@@ -158,13 +159,11 @@ public static class XmlToRecordListTests
             XR.Lines("<p:Test xmlns:p=\"urn:x\">", "  <p:Attribute1>a</p:Attribute1>", "</p:Test>"),
             XR.ToXml(TD.Test("a", "urn:x", "", ""), prefixedOut, XR.Defaults()));
 
-        TestLog.Throws("a comment before the record with BypassComments False is taken as a record",
-            XR.Throws(delegate { Read("<!-- c -->" + one, false, "", true, false, false); }),
-            typeof(ApplicationException), "The current node (#comment) does not match the record definition (Test)");
+        TestLog.Eq("a comment before the record with BypassComments False is not a record", "1:{a,,,}",
+            TryRead("<!-- c -->" + one, false, "", true, false, false));
         TestLog.Eq("BypassComments True: a comment before the record is ignored", "1:{a,,,}", TD.Show(Read("<!-- c -->" + one, false, "", true, true, false)));
-        TestLog.Throws("a comment inside <RecordList> with BypassComments False is taken as a record",
-            XR.Throws(delegate { Read("<RecordList><!-- c -->" + one + "</RecordList>", false, "", true, false, false); }),
-            typeof(ApplicationException), "The current node (#comment) does not match the record definition (Test)");
+        TestLog.Eq("a comment inside <RecordList> with BypassComments False is not a record", "1:{a,,,}",
+            TryRead("<RecordList><!-- c -->" + one + "</RecordList>", false, "", true, false, false));
         TestLog.Eq("BypassComments True: a comment inside <RecordList> is ignored", "1:{a,,,}", TD.Show(Read("<RecordList><!-- c -->" + one + "</RecordList>", false, "", true, true, false)));
         TestLog.Eq("a comment inside a value is skipped either way (InnerText)", "1:{ab,z,,}",
             TD.Show(Read("<Test><Attribute1>a<!-- c -->b</Attribute1><Attribute2>z</Attribute2></Test>", false, "", true, false, false)));
@@ -212,6 +211,56 @@ public static class XmlToRecordListTests
     }
 
     // What RecordToXml writes with a configuration must read back with the same configuration.
+    // KI-27, KI-28: only the root element, or the elements inside a <RecordList> root, are records; a
+    // DOCTYPE is skipped and the entities it declares are not expanded.
+    private static void DeclarationsAndDtds()
+    {
+        const string one = "<Test><Attribute1>a</Attribute1></Test>";
+        TestLog.Eq("an XML declaration before <RecordList>, IgnoreXmlDeclarationAndNS False", "1:{a,,,}",
+            TryRead("<?xml version=\"1.0\"?><RecordList>" + one + "</RecordList>", false, "", true, false, false));
+        TestLog.Eq("a DOCTYPE named like the record is not a record", "1:{a,,,}",
+            TryRead("<!DOCTYPE Test [<!ELEMENT Test ANY>]>" + one, false, "", true, false, false));
+        TestLog.Eq("a DOCTYPE with an external DTD (cXML style), IgnoreXmlDeclarationAndNS True", "1:{a,,,}",
+            TryRead("<?xml version=\"1.0\"?><!DOCTYPE cXML SYSTEM \"http://example.invalid/cXML.dtd\">" + one, true, "", true, false, false));
+        TestLog.Eq("a DOCTYPE before <RecordList>: its records are read", "1:{a,,,}",
+            TryRead("<!DOCTYPE RecordList [<!ELEMENT RecordList ANY>]><RecordList>" + one + "</RecordList>", true, "", true, false, false));
+        TestLog.Eq("a processing instruction and text inside <RecordList> are not records", "2:{a,,,}{a,,,}",
+            TryRead("<RecordList><?pi x?>" + one + "\r\n" + one + "</RecordList>", false, "", true, false, false));
+        TestLog.Eq("IgnoreXmlDeclarationAndNS True: ?> in a value without a declaration is text", "1:{a?>b,,,}",
+            TryRead("<Test><Attribute1>a?>b</Attribute1></Test>", true, "", true, false, false));
+        TestLog.Throws("an entity declared in a DOCTYPE is not expanded: the XML doesn't load",
+            XR.Throws(delegate { Read("<!DOCTYPE Test [<!ENTITY e \"EXPANDED\">]><Test><Attribute1>&e;</Attribute1></Test>", true, "", true, false, false); }),
+            typeof(ApplicationException), "Unable to load xml document - set the ShowXmlInLogs input to True for more details");
+        TestLog.Throws("nested entity declarations (billion laughs) are not expanded: the XML doesn't load",
+            XR.Throws(delegate { Read("<!DOCTYPE Test [<!ENTITY a \"aaaaaaaaaa\"><!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;\"><!ENTITY c \"&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;\">]><Test><Attribute1>&c;</Attribute1></Test>", false, "", true, false, false); }),
+            typeof(ApplicationException), "Unable to load xml document - set the ShowXmlInLogs input to True for more details");
+        TestLog.Eq("character references still read", "1:{A&B,,,}",
+            TryRead("<Test><Attribute1>&#65;&amp;&#x42;</Attribute1></Test>", false, "", true, false, false));
+    }
+
+    // KI-29: with ShowXmlInLogs False an error never holds a value of the XML; with True a long value is cut.
+    private static void ErrorMessages()
+    {
+        Exception hidden = XR.Throws(delegate { TD.ReadAllTypes("<AllTypes><Number>secret-123</Number></AllTypes>", XR.Defaults(), false); });
+        TestLog.Check("ShowXmlInLogs False: a conversion error names the element and type, not the value",
+            hidden is ApplicationException && hidden.InnerException == null
+            && hidden.Message == "Unable to convert xml value to structure type. Element: Number; Type: Integer - set the ShowXmlInLogs input to True for more details",
+            TestLog.Describe(hidden));
+        Exception hiddenDate = XR.Throws(delegate { TD.ReadDate("Moment", "secret-date", XR.Defaults(), false); });
+        TestLog.Check("ShowXmlInLogs False: a date error holds neither the value nor an inner exception with it",
+            hiddenDate is ApplicationException && hiddenDate.InnerException == null && !hiddenDate.Message.Contains("secret"),
+            TestLog.Describe(hiddenDate));
+        string longValue = new string('x', 300);
+        Exception shown = XR.Throws(delegate { TD.ReadAllTypes("<AllTypes><Number>" + longValue + "</Number></AllTypes>", XR.Defaults(), true); });
+        TestLog.Check("ShowXmlInLogs True: a value longer than 100 characters is cut in the message",
+            shown is ApplicationException && shown.Message.Contains("Value: " + new string('x', 100) + "… (300 chars);") && !shown.Message.Contains(new string('x', 101)),
+            TestLog.Describe(shown));
+        RLRecordXmlConfigRecordList item = XR.Config(XR.Record("Test", "Item", null));
+        TestLog.Throws("EffectiveName set: the \"does not match\" error names the EffectiveName expected",
+            XR.Throws(delegate { TD.ReadTests("<Test><Attribute1>a</Attribute1></Test>", item, XR.Defaults()); }),
+            typeof(ApplicationException), "The current node (Test) does not match the record definition (Test), whose EffectiveName is Item");
+    }
+
     private static void RoundTrips()
     {
         string order = TD.Show(TD.Order().ssSTOrder);
@@ -267,6 +316,13 @@ public static class XmlToRecordListTests
         TestLog.Check("round trip, " + name, got == "1:{" + TD.Show(TD.Order().ssSTOrder) + "}", got + " from " + TestLog.Lit(xml));
     }
 
+    /// <summary>TD.Show of the list read, or the exception's description, so a failure stays one check.</summary>
+    private static string TryRead(string xml, bool ignoreDeclaration, string attributePrefix, bool bypassRoot, bool bypassComments, bool showXml)
+    {
+        try { return TD.Show(Read(xml, ignoreDeclaration, attributePrefix, bypassRoot, bypassComments, showXml)); }
+        catch (Exception ex) { return TestLog.Describe(ex); }
+    }
+
     private static RLTestRecordList Read(string xml, bool ignoreDeclaration, string attributePrefix, bool bypassRoot, bool bypassComments, bool showXml)
     {
         RLTestRecordList l = new RLTestRecordList();
@@ -291,7 +347,7 @@ public static class XmlToRecordListTests
     /// <summary>The read fails with ApplicationException "Unable to convert xml value ... Element: X" and the given inner exception.</summary>
     private static void Fails(string name, string xml, RCDefaultXmlConfigRecord defaults, string element, Type inner)
     {
-        Exception ex = XR.Throws(delegate { TD.ReadAllTypes(xml, defaults); });
+        Exception ex = XR.Throws(delegate { TD.ReadAllTypes(xml, defaults, true); });
         TestLog.Check(name, ex is ApplicationException && ex.Message.StartsWith("Unable to convert xml value to structure type. Element: " + element + "; Value: ", StringComparison.Ordinal)
             && ex.InnerException != null && ex.InnerException.GetType() == inner, TestLog.Describe(ex));
     }

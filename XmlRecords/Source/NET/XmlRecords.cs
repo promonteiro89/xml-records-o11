@@ -6,6 +6,7 @@ using System.Text;
 using System.Xml.Linq;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Collections.Generic;
 
 namespace OutSystems.NssXmlRecords
 {
@@ -154,14 +155,15 @@ namespace OutSystems.NssXmlRecords
                 doc = new XmlDocument();
                 if (ssIgnoreXmlDeclarationAndNS)
                 {
-                    int declarationEnd = ssXml.IndexOf("?>", StringComparison.Ordinal);
+                    // only an XML declaration at the start is removed: a "?>" elsewhere is text
+                    int declarationEnd = StartsWithXmlDeclaration(ssXml) ? ssXml.IndexOf("?>", StringComparison.Ordinal) : -1;
                     if (declarationEnd > 0)
                     {
                         ssXml = ssXml.Substring(declarationEnd + 2);
                     }
                     ssXml = ClearXmlNamespaces(ssXml);
                 }
-                doc.LoadXml(ssXml);
+                LoadWithoutDtd(doc, ssXml);
 
                 if (ssBypassComments)
                 {
@@ -182,20 +184,59 @@ namespace OutSystems.NssXmlRecords
                 
             }
 
-            if (!doc.HasChildNodes)
+            XmlElement root = doc.DocumentElement;
+            if (root == null)
                 throw new ApplicationException("The XML does not have a list of records (child nodes)");
 
-            XmlNodeList nodes = doc.ChildNodes;
-            if (nodes[0].Name == "RecordList" && ssBypassRootRecordListNode)
-                nodes = nodes[0].ChildNodes;
+            // The records are the root element, or the elements inside a <RecordList> root. The XML
+            // declaration, comments, processing instructions and text around them are not records.
+            List<XmlNode> nodes = new List<XmlNode>();
+            if (root.Name == "RecordList" && ssBypassRootRecordListNode)
+            {
+                foreach (XmlNode child in root.ChildNodes)
+                {
+                    if (child.NodeType == XmlNodeType.Element)
+                        nodes.Add(child);
+                }
+            }
+            else
+            {
+                nodes.Add(root);
+            }
 
             if (string.IsNullOrEmpty(ssDefaultConfig.ssSTDefaultXmlConfig.ssAttributePrefix))
                 ssDefaultConfig.ssSTDefaultXmlConfig.ssAttributePrefix = ssAttributePrefix;
 
-            RecordXmlDeserializer serializer = new RecordXmlDeserializer(recordList, new XmlSerializerConfig(ssXmlConfig, ssDefaultConfig));
+            RecordXmlDeserializer serializer = new RecordXmlDeserializer(recordList, new XmlSerializerConfig(ssXmlConfig, ssDefaultConfig), ssShowXmlInLogs);
             serializer.Deserialize(nodes);
 
 		} // MssXmlToRecordList
+
+        // XmlDocument.LoadXml, except that a DOCTYPE is skipped: no entity it declares is expanded and no
+        // external DTD is fetched, so a reference to such an entity is an error. The rest is read as
+        // LoadXml reads it (XmlTextReader, no normalization of line breaks or attribute values).
+        private static void LoadWithoutDtd(XmlDocument doc, string xml)
+        {
+            if (xml == null)
+                throw new ArgumentNullException("xml");
+            doc.XmlResolver = null;
+            using (XmlTextReader reader = new XmlTextReader(new System.IO.StringReader(xml), doc.NameTable))
+            {
+                reader.DtdProcessing = DtdProcessing.Ignore;
+                reader.XmlResolver = null;
+                reader.EntityHandling = EntityHandling.ExpandCharEntities;
+                doc.Load(reader);
+            }
+        }
+
+        private static bool StartsWithXmlDeclaration(string xml)
+        {
+            int i = 0;
+            while (i < xml.Length && char.IsWhiteSpace(xml[i]))
+                i++;
+            return string.CompareOrdinal(xml, i, "<?xml", 0, 5) == 0
+                && i + 5 < xml.Length && char.IsWhiteSpace(xml[i + 5]);
+        }
 
         private static string ClearXmlNamespaces(string xml)
         {
