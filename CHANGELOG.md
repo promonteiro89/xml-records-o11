@@ -17,6 +17,11 @@ Reading XML is safe with input from outside, and errors keep values out of the l
 - With IgnoreXmlDeclarationAndNS True, an EffectiveName or AttributeName with a prefix also matches the name without it: `p:Order` reads `<Order>`, `<p:Order>` and `<q:Order>` (KI-30).
 - With IgnoreXmlDeclarationAndNS True, the time to read XML whose records each carry their own `xmlns` or `xsi:` attributes grew with the square of their number: 2,000 such records took about 8 seconds. They now take about as long as with IgnoreXmlDeclarationAndNS False, some tens of milliseconds (KI-30).
 - The items of a nested list in a default namespace, as `RecordToXml` writes them when a RecordXmlConfig has Namespace, were not read: the list came back empty, with no error. Items with a prefixed name, such as EffectiveName `p:OrderLine`, threw `XPathException`. Both are now read, whatever IgnoreXmlDeclarationAndNS says (KI-05).
+- Binary Data attributes were written as the text `System.Byte[]`, so their data was lost, and `XmlToRecordList` couldn't read them. They are now written as base64 (xs:base64Binary) and read from it; line breaks and spaces in the base64 are allowed. An empty Binary Data is written as empty text, so ExcludeIfNull now leaves it out. A NullableValue of `System.Byte[]` still leaves the attribute out (KI-02).
+- `XmlToRecordList` read a Decimal with a misplaced group separator as digits: with the default TypeDecimalCulture en-US, `2,5` was read as 25 and `1,2` as 12. Group separators are now accepted only where TypeDecimalCulture puts them, as in `1,234.5` or `1,234,567.5`. Any other is an error that names TypeDecimalCulture (KI-52).
+- A RecordXmlConfig with RecordName `Level2/Level3` didn't apply to a Level3 inside Level2 inside Level1; `Level1/Level2/Level3`, `Level1/Level3` and `Level3` did. Every ending of the record's path now applies, the longest first, and the keys that worked before still do. When several keys fit, the one with more names wins, and between two with as many names, the one that holds the record's parent (KI-07).
+- A RecordName or an attribute Name with spaces around it, or a RecordName starting or ending with `/`, was silently ignored. Those spaces and slashes are now dropped, so the entry applies. Names are still case-sensitive (KI-50).
+- Two RecordXmlConfig entries with the same RecordName, or two AttributeXmlConfig entries with the same Name in one record, threw .NET's "An item with the same key has already been added". The error now names the RecordName, or the attribute and its record (KI-51).
 - The descriptions of XmlToRecordList's Xml, IgnoreXmlDeclarationAndNS, BypassComments and ShowXmlInLogs inputs say which elements are records, that a DOCTYPE is skipped, how names with a prefix are matched, and what errors show with ShowXmlInLogs True and False.
 
 Behaviour changes: check these before upgrading.
@@ -28,6 +33,10 @@ Behaviour changes: check these before upgrading.
 - With IgnoreXmlDeclarationAndNS True, an XML attribute named `xsi`, without a prefix, is read as a value. Only `xmlns`, `xmlns:` and `xsi:` attributes are skipped. Text such as `xmlns="..."` inside a value is kept.
 - With IgnoreXmlDeclarationAndNS True and ShowXmlInLogs True, the XML in a load error keeps its namespace declarations.
 - With IgnoreXmlDeclarationAndNS False, the items of a nested list are read also when they are in a namespace or have a prefix. They were left out before (KI-05).
+- Binary Data is written as base64 instead of `System.Byte[]`, and an empty one is left out with ExcludeIfNull True. A system that received `System.Byte[]` now receives the data.
+- A Decimal with a group separator that TypeDecimalCulture doesn't put there, such as `2,5` with en-US, now fails to read instead of giving a value 10 or 100 times too large. `12,345` with en-US is still read as 12345.
+- RecordXmlConfig entries that were ignored now apply: a key that ends the record's path (`Level2/Level3`), a name with spaces around it, a RecordName with `/` at its start or end. Where such an entry and one that applied before both fit a record, the new one can win: `Level2/Level3` wins over `Level1/Level3` and `Level3`.
+- `Order` and `/Order`, or `Order` and ` Order`, are now the same RecordName, so a config with both fails as a duplicate. The duplicate errors are `ApplicationException` instead of `ArgumentException`.
 
 ## 2.0.1 (2026-11-30)
 

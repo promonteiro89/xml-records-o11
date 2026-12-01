@@ -31,10 +31,16 @@ public static class KnownIssues
         new[] { "KI-01", Fixed, "RecordListToXmlTests", "two records, platform defaults, no root node: no exception" },
         new[] { "KI-01", Fixed, "RecordListToXmlTests", "two records, platform defaults, no root node: both records written" },
 
-        new[] { "KI-02", Open, "RecordToXmlTests", "Binary Data is written as base64 (01 02 03 -> AQID)" },
-        new[] { "KI-02", Open, "RecordToXmlTests", "empty Binary Data is written as an empty element" },
-        new[] { "KI-02", Open, "RecordToXmlTests", "empty Binary Data is left out with the platform defaults" },
-        new[] { "KI-02", Open, "XmlToRecordListTests", "Binary Data is read from base64 (AQID -> 01 02 03)" },
+        new[] { "KI-02", Fixed, "RecordToXmlTests", "Binary Data is written as base64 (01 02 03 -> AQID)" },
+        new[] { "KI-02", Fixed, "RecordToXmlTests", "empty Binary Data is written as an empty element" },
+        new[] { "KI-02", Fixed, "RecordToXmlTests", "empty Binary Data is left out with the platform defaults" },
+        new[] { "KI-02", Fixed, "XmlToRecordListTests", "Binary Data is read from base64 (AQID -> 01 02 03)" },
+        new[] { "KI-02", Fixed, "ValuesAndConfigTests", "Binary Data 00 FF 10 20 40 is written as base64 AP8QIEA=" },
+        new[] { "KI-02", Fixed, "ValuesAndConfigTests", "Binary Data in an XML attribute (Attr_) is written as base64" },
+        new[] { "KI-02", Fixed, "ValuesAndConfigTests", "Binary Data base64 with line breaks and spaces is read" },
+        new[] { "KI-02", Fixed, "ValuesAndConfigTests", "round trip of Binary Data, platform defaults" },
+        new[] { "KI-02", Fixed, "ValuesAndConfigTests", "Binary Data that isn't base64: ApplicationException naming Blob (inner FormatException)" },
+        new[] { "KI-02", Fixed, "ValuesAndConfigTests", "ShowXmlInLogs False: a Binary Data error names the element and type, not the value" },
 
         new[] { "KI-03", Open, "RecordToXmlTests", "a record whose values are all empty, platform defaults: an empty record element" },
         new[] { "KI-03", Open, "ConfigTests", "attribute ExcludeIfNull False keeps its empty element when DefaultConfig ExcludeIfNull is True" },
@@ -52,7 +58,10 @@ public static class KnownIssues
         new[] { "KI-06", Open, "XmlToRecordListTests", "round trip, EffectiveName of the list items (key Order/OrderLine)" },
         new[] { "KI-06", Open, "XmlToRecordListTests", "round trip, EffectiveName of the customer in Child mode (key Order/Customer)" },
 
-        new[] { "KI-07", Open, "ConfigTests", "three levels, key \"Level2/Level3\" configures the innermost record" },
+        new[] { "KI-07", Fixed, "ConfigTests", "three levels, key \"Level2/Level3\" configures the innermost record" },
+        new[] { "KI-07", Fixed, "ValuesAndConfigTests", "keys \"Level2/Level3\" and \"Level1/Level3\": the key with the record's parent wins" },
+        new[] { "KI-07", Fixed, "ValuesAndConfigTests", "keys \"Level2/Level3\" and \"Level3\": the longer key wins" },
+        new[] { "KI-07", Fixed, "ValuesAndConfigTests", "XmlToRecordList: key \"Level2/Level3\" configures the innermost record" },
 
         new[] { "KI-08", Open, "RecordToXmlTests", "a record with two structures also writes the second one (Customer Zed)" },
 
@@ -186,8 +195,26 @@ public static class KnownIssues
         new[] { "KI-65", Open, "Backlog21Tests", "NullableValue \"0\" leaves out a Decimal 0.0 (compared by value)" },
         new[] { "KI-65", Open, "Backlog21Tests", "pt-PT thread culture: NullableValue \"1,5\" doesn't leave out a Decimal written 1.5" },
 
-        new[] { "KI-66", Open, "ConfigTests", "the same RecordName twice: ApplicationException naming the RecordName" },
-        new[] { "KI-66", Open, "ConfigTests", "the same attribute Name twice in a record: ApplicationException naming the attribute" },
+
+        new[] { "KI-50", Fixed, "ValuesAndConfigTests", "RecordName with spaces around it (\" Order \") applies" },
+        new[] { "KI-50", Fixed, "ValuesAndConfigTests", "attribute Name with spaces around it (\" Number \") applies" },
+        new[] { "KI-50", Fixed, "ValuesAndConfigTests", "RecordName with a leading / (\"/Order\") applies" },
+        new[] { "KI-50", Fixed, "ValuesAndConfigTests", "hierarchical RecordName with spaces around its names (\"Level2 / Level3 \") applies" },
+
+        new[] { "KI-51", Fixed, "ConfigTests", "the same RecordName twice: ApplicationException naming the RecordName" },
+        new[] { "KI-51", Fixed, "ConfigTests", "the same attribute Name twice in a record: ApplicationException naming the attribute" },
+        new[] { "KI-51", Fixed, "ValuesAndConfigTests", "RecordName \"Order\" and \"/Order\": ApplicationException naming Order" },
+        new[] { "KI-51", Fixed, "ValuesAndConfigTests", "RecordName \"Order\" and \" Order\": ApplicationException naming Order" },
+        new[] { "KI-51", Fixed, "ValuesAndConfigTests", "attribute Name \"Number\" and \"Number \": ApplicationException naming Number and its record" },
+        new[] { "KI-51", Fixed, "ValuesAndConfigTests", "XmlToRecordList: the same RecordName twice: ApplicationException naming it" },
+
+        new[] { "KI-52", Fixed, "ValuesAndConfigTests", "Decimal 2,5 with en-US is an error naming TypeDecimalCulture, not 25" },
+        new[] { "KI-52", Fixed, "ValuesAndConfigTests", "Decimal 1,2 with en-US is an error naming TypeDecimalCulture, not 12" },
+        new[] { "KI-52", Fixed, "ValuesAndConfigTests", "Decimal 1,2345 with en-US is an error naming TypeDecimalCulture, not 12345" },
+        new[] { "KI-52", Fixed, "ValuesAndConfigTests", "Decimal 1,23,456 with en-US is an error naming TypeDecimalCulture" },
+        new[] { "KI-52", Fixed, "ValuesAndConfigTests", "Decimal 1.234,5 with en-US is an error naming TypeDecimalCulture" },
+        new[] { "KI-52", Fixed, "ValuesAndConfigTests", "TypeDecimalCulture de-DE: 2.5 is an error naming TypeDecimalCulture, not 25" },
+        new[] { "KI-52", Fixed, "ValuesAndConfigTests", "ShowXmlInLogs False: a misplaced Decimal group separator names the element and type, not the value" },
 
         new[] { "KI-26", Fixed, "XmlToRecordListTests", "malformed XML, ShowXmlInLogs False: generic message without the XML" },
         new[] { "KI-26", Fixed, "XmlToRecordListTests", "empty XML: ApplicationException" },
