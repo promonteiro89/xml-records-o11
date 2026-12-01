@@ -13,13 +13,21 @@ Reading XML is safe with input from outside, and errors keep values out of the l
 - With IgnoreXmlDeclarationAndNS True, the XML was cut up to the first `?>` even when it had no declaration, so a value holding `?>` made it fail to load. Only a declaration at the start is now removed (KI-27).
 - With ShowXmlInLogs False, a value that couldn't be converted was still put in the error message and in its inner exception. The message now names only the element and its type, for example `Element: Number; Type: Integer`, and has no inner exception. With ShowXmlInLogs True the value is shown as before, cut after 100 characters (KI-29).
 - With an EffectiveName set, "does not match the record definition" named only the structure. It now also names the EffectiveName expected (KI-29).
-- The descriptions of XmlToRecordList's Xml, BypassComments and ShowXmlInLogs inputs say which elements are records, that a DOCTYPE is skipped, and what errors show with ShowXmlInLogs True and False.
+- With IgnoreXmlDeclarationAndNS True, the input's default, `XmlToRecordList` deleted namespace declarations and `xsi` attributes from the XML text before reading it, and got it wrong in several ways. A nested list came back empty, with no error, when the `xmlns` was in single quotes or came after an attribute value holding `>`. `xmlns="..."` was deleted from inside CDATA values and single-quoted attribute values. An XML attribute named `xsi` was lost, and one named like `Maxsi` made the XML fail to load. XML with prefixed elements, such as `<p:Order xmlns:p="...">`, never loaded. The XML is now read as it is, and elements and XML attributes are matched by their name without its prefix (KI-30).
+- With IgnoreXmlDeclarationAndNS True, an EffectiveName or AttributeName with a prefix also matches the name without it: `p:Order` reads `<Order>`, `<p:Order>` and `<q:Order>` (KI-30).
+- With IgnoreXmlDeclarationAndNS True, the time to read XML whose records each carry their own `xmlns` or `xsi:` attributes grew with the square of their number: 2,000 such records took about 8 seconds. They now take about as long as with IgnoreXmlDeclarationAndNS False, some tens of milliseconds (KI-30).
+- The items of a nested list in a default namespace, as `RecordToXml` writes them when a RecordXmlConfig has Namespace, were not read: the list came back empty, with no error. Items with a prefixed name, such as EffectiveName `p:OrderLine`, threw `XPathException`. Both are now read, whatever IgnoreXmlDeclarationAndNS says (KI-05).
+- The descriptions of XmlToRecordList's Xml, IgnoreXmlDeclarationAndNS, BypassComments and ShowXmlInLogs inputs say which elements are records, that a DOCTYPE is skipped, how names with a prefix are matched, and what errors show with ShowXmlInLogs True and False.
 
 Behaviour changes: check these before upgrading.
 
 - XML whose content uses an entity declared in its own DOCTYPE no longer loads. The five XML entities (`&amp;`, `&lt;` and the rest) and character references are not affected.
 - Comments, the declaration and processing instructions around the records no longer throw, whatever BypassComments and IgnoreXmlDeclarationAndNS say.
 - With ShowXmlInLogs False, a conversion error no longer carries the value or an inner exception. Code that read the value from the message needs ShowXmlInLogs True.
+- With IgnoreXmlDeclarationAndNS True, the prefix of an element or XML attribute no longer matters, in the XML or in XmlConfig. XML with prefixed elements is read instead of failing to load, a `<p:RecordList>` root is skipped like `<RecordList>`, and an EffectiveName `p:Order` also accepts `<Order>`. When two child elements or XML attributes have the same name with different prefixes, the first one is read.
+- With IgnoreXmlDeclarationAndNS True, an XML attribute named `xsi`, without a prefix, is read as a value. Only `xmlns`, `xmlns:` and `xsi:` attributes are skipped. Text such as `xmlns="..."` inside a value is kept.
+- With IgnoreXmlDeclarationAndNS True and ShowXmlInLogs True, the XML in a load error keeps its namespace declarations.
+- With IgnoreXmlDeclarationAndNS False, the items of a nested list are read also when they are in a namespace or have a prefix. They were left out before (KI-05).
 
 ## 2.0.1 (2026-11-30)
 

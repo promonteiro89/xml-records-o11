@@ -15,6 +15,7 @@ public static class XmlToRecordListTests
         Options();
         InvalidXml();
         DeclarationsAndDtds();
+        LocalNames();
         ErrorMessages();
         RoundTrips();
     }
@@ -147,9 +148,8 @@ public static class XmlToRecordListTests
         TestLog.Throws("prefixed elements (p:Test) don't match the record, ApplicationException",
             XR.Throws(delegate { Read("<p:Test xmlns:p=\"urn:x\"><p:Attribute1>a</p:Attribute1></p:Test>", false, "", true, false, false); }),
             typeof(ApplicationException), "The current node (p:Test) does not match the record definition (Test)");
-        TestLog.Throws("prefixed elements with IgnoreXmlDeclarationAndNS: the prefix declaration is removed and the XML no longer loads",
-            XR.Throws(delegate { Read("<p:Test xmlns:p=\"urn:x\"><p:Attribute1>a</p:Attribute1></p:Test>", true, "", true, false, false); }),
-            typeof(ApplicationException), "Unable to load xml document - set the ShowXmlInLogs input to True for more details");
+        TestLog.Eq("prefixed elements with IgnoreXmlDeclarationAndNS: matched by their local name", "1:{a,,,}",
+            TryRead("<p:Test xmlns:p=\"urn:x\"><p:Attribute1>a</p:Attribute1></p:Test>", true, "", true, false, false));
         // A prefixed namespace is read by naming the elements with their prefix in XmlConfig.
         RLRecordXmlConfigRecordList prefixed = XR.Config(XR.Record("Test", "p:Test", null, XR.Attr("Attribute1", "p:Attribute1")));
         TestLog.Eq("prefixed elements read with EffectiveName p:Test and AttributeName p:Attribute1, IgnoreXmlDeclarationAndNS False", "1:{a,,,}",
@@ -238,6 +238,103 @@ public static class XmlToRecordListTests
             TryRead("<Test><Attribute1>&#65;&amp;&#x42;</Attribute1></Test>", false, "", true, false, false));
     }
 
+    // KI-30: IgnoreXmlDeclarationAndNS True reads the XML as it is and matches the names of elements and XML
+    // attributes by their local name; xmlns, xmlns:* and xsi:* are not values. A configured name with a prefix
+    // (p:Order) matches the local name too. With False names are matched as written (qualified).
+    // KI-05: in both modes the items of a nested list are found by name also in a default namespace or
+    // with a prefix.
+    private static void LocalNames()
+    {
+        string order = "1:{" + TD.Show(TD.Order().ssSTOrder) + "}";
+        foreach (bool ignore in new bool[] { true, false })
+        {
+            string mode = ", IgnoreXmlDeclarationAndNS " + ignore;
+            TestLog.Eq("a single-quoted xmlns='...' on the order: its lines are read" + mode, order,
+                TryOrders(OrderXml("<Order Id=\"7\" xmlns='urn:po'>"), XR.NoConfig(), ignore));
+            TestLog.Eq("a > in an XML attribute before xmlns: the lines are read" + mode, order,
+                TryOrders(OrderXml("<Order Id=\"7\" Note=\"a>b\" xmlns=\"urn:po\">"), XR.NoConfig(), ignore));
+            TestLog.Eq("xmlns inside a CDATA value is part of the value" + mode, "1:{<a xmlns=\"urn:x\">t</a>,,,}",
+                TryTests("<Test><Attribute1><![CDATA[<a xmlns=\"urn:x\">t</a>]]></Attribute1></Test>", XR.NoConfig(), ignore));
+            TestLog.Eq("xmlns=\"...\" inside a single-quoted XML attribute value is part of the value" + mode, "1:{see xmlns=\"urn:x\",,,}",
+                TryTests("<Test Attribute1='see xmlns=\"urn:x\"'/>", XR.NoConfig(), ignore));
+            TestLog.Eq("an XML attribute named Maxsi is read" + mode, "1:{a,m,,}",
+                TryTests("<Test Maxsi=\"m\"><Attribute1>a</Attribute1></Test>", XR.Config(XR.Record("Test", null, null, XR.Attr("Attribute2", "Attr_Maxsi"))), ignore));
+            TestLog.Eq("an XML attribute named xsi (no prefix) is read" + mode, "1:{a,x,,}",
+                TryTests("<Test xsi=\"x\"><Attribute1>a</Attribute1></Test>", XR.Config(XR.Record("Test", null, null, XR.Attr("Attribute2", "Attr_xsi"))), ignore));
+            RLRecordXmlConfigRecordList prefixed = XR.Config(
+                XR.Record("Order", "p:Order", null, XR.Attr("Number", "p:Number"), XR.Attr("Lines", "p:Lines")),
+                XR.Record("OrderLine", "p:OrderLine", null, XR.Attr("Product", "p:Product")));
+            TestLog.Eq("list items with a prefix (EffectiveName p:OrderLine) are read" + mode, "1:{0|N1|||lines 2[P,0,0.0][Q,0,0.0]}",
+                TryOrders("<p:Order xmlns:p=\"urn:po\"><p:Number>N1</p:Number><p:Lines><p:OrderLine><p:Product>P</p:Product></p:OrderLine>"
+                    + "<p:OrderLine><p:Product>Q</p:Product></p:OrderLine></p:Lines></p:Order>", prefixed, ignore));
+        }
+
+        RLRecordXmlConfigRecordList prefixedTest = XR.Config(XR.Record("Test", "p:Test", null, XR.Attr("Attribute1", "p:Attribute1")));
+        TestLog.Eq("IgnoreXmlDeclarationAndNS True: EffectiveName p:Test and AttributeName p:Attribute1 match Test and Attribute1", "1:{a,,,}",
+            TryTests("<Test><Attribute1>a</Attribute1></Test>", prefixedTest, true));
+        TestLog.Eq("IgnoreXmlDeclarationAndNS True: EffectiveName p:Test matches another prefix (q:Test)", "1:{a,,,}",
+            TryTests("<q:Test xmlns:q=\"urn:y\"><q:Attribute1>a</q:Attribute1></q:Test>", prefixedTest, true));
+        TestLog.Throws("IgnoreXmlDeclarationAndNS False: EffectiveName p:Test doesn't match Test",
+            XR.Throws(delegate { TD.ReadTests("<Test><Attribute1>a</Attribute1></Test>", prefixedTest, XR.Defaults()); }),
+            typeof(ApplicationException), "The current node (Test) does not match the record definition (Test)");
+        TestLog.Eq("IgnoreXmlDeclarationAndNS True: an order with prefixed elements is read without XmlConfig", order,
+            TryOrders("<p:Order xmlns:p=\"urn:po\" Id=\"7\"><p:Number>N1</p:Number><p:Customer Code=\"C9\"><p:Name>Ann</p:Name></p:Customer><p:Lines>"
+                + "<p:OrderLine><p:Product>P</p:Product><p:Quantity>2</p:Quantity><p:Price>3.5</p:Price></p:OrderLine>"
+                + "<p:OrderLine><p:Product>Q</p:Product><p:Quantity>2</p:Quantity><p:Price>3.5</p:Price></p:OrderLine></p:Lines></p:Order>", XR.NoConfig(), true));
+        TestLog.Eq("IgnoreXmlDeclarationAndNS True: a prefixed XML attribute is read by its local name", "1:{a,b,,}",
+            TryTests("<p:Test xmlns:p=\"urn:x\" p:Attribute2=\"b\"><p:Attribute1>a</p:Attribute1></p:Test>", XR.NoConfig(), true));
+        TestLog.Eq("IgnoreXmlDeclarationAndNS True: an xsi: attribute is not a value (xsi:type for an attribute named type)", "1:{a,,,}",
+            TryTests("<Test xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xsi:type=\"T\"><Attribute1>a</Attribute1></Test>",
+                XR.Config(XR.Record("Test", null, null, XR.Attr("Attribute2", "Attr_type"))), true));
+        TestLog.Eq("IgnoreXmlDeclarationAndNS True: a prefixed <RecordList> root is skipped", "2:{a,,,}{b,,,}",
+            TryRead("<r:RecordList xmlns:r=\"urn:r\"><Test><Attribute1>a</Attribute1></Test><Test><Attribute1>b</Attribute1></Test></r:RecordList>", true, "", true, false, false));
+        TestLog.Eq("IgnoreXmlDeclarationAndNS True: a declaration after white space is skipped", "1:{a,,,}",
+            TryRead("\r\n  <?xml version=\"1.0\"?><Test><Attribute1>a</Attribute1></Test>", true, "", true, false, false));
+
+        // The namespaces were removed by a loop that searched the whole text again after each tag.
+        System.Text.StringBuilder many = new System.Text.StringBuilder("<RecordList>");
+        for (int i = 0; i < 2000; i++)
+            many.Append("<Test xmlns=\"urn:t").Append(i).Append("\"><Attribute1>a</Attribute1></Test>");
+        many.Append("</RecordList>");
+        System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
+        string read;
+        try { RLTestRecordList l = Read(many.ToString(), true, "", true, false, false); read = l.Length + " records"; }
+        catch (Exception ex) { read = TestLog.Describe(ex); }
+        watch.Stop();
+        TestLog.Check("IgnoreXmlDeclarationAndNS True: 2,000 records, each with its own xmlns, are read in under a second",
+            read == "2000 records" && watch.ElapsedMilliseconds < 1000, read + " in " + watch.ElapsedMilliseconds + " ms");
+    }
+
+    /// <summary>An order with the values of TD.Order, after its start tag.</summary>
+    private static string OrderXml(string startTag)
+    {
+        return startTag + "<Number>N1</Number><Customer Code=\"C9\"><Name>Ann</Name></Customer><Lines>"
+            + "<OrderLine><Product>P</Product><Quantity>2</Quantity><Price>3.5</Price></OrderLine>"
+            + "<OrderLine><Product>Q</Product><Quantity>2</Quantity><Price>3.5</Price></OrderLine></Lines></Order>";
+    }
+
+    private static string TryOrders(string xml, RLRecordXmlConfigRecordList config, bool ignoreDeclaration)
+    {
+        try
+        {
+            RLOrderRecordList l = new RLOrderRecordList();
+            XR.Ext.MssXmlToRecordList(xml, l, config, ignoreDeclaration, "", XR.Defaults(), true, false, false);
+            return TD.Show(l);
+        }
+        catch (Exception ex) { return TestLog.Describe(ex); }
+    }
+
+    private static string TryTests(string xml, RLRecordXmlConfigRecordList config, bool ignoreDeclaration)
+    {
+        try
+        {
+            RLTestRecordList l = new RLTestRecordList();
+            XR.Ext.MssXmlToRecordList(xml, l, config, ignoreDeclaration, "", XR.Defaults(), true, false, false);
+            return TD.Show(l);
+        }
+        catch (Exception ex) { return TestLog.Describe(ex); }
+    }
+
     // KI-29: with ShowXmlInLogs False an error never holds a value of the XML; with True a long value is cut.
     private static void ErrorMessages()
     {
@@ -290,8 +387,9 @@ public static class XmlToRecordListTests
         // writing but not when reading (the reader looks the child up without its parent)
         RoundTrip("EffectiveName of the list items (key Order/OrderLine)", XR.Config(XR.Record("Order/OrderLine", "Line", null)));
         RoundTrip("EffectiveName of the customer in Child mode (key Order/Customer)", XR.Config(XR.Record("Order", null, null, child), XR.Record("Order/Customer", "Buyer", null)));
-        // KI-05: with a Namespace the nested list is not found (XPath without the namespace) and comes back empty
+        // KI-05: with a Namespace the nested list was not found (XPath without the namespace) and came back empty
         RoundTrip("Namespace of the order", XR.Config(XR.Record("Order", null, "urn:po")));
+        RoundTrip("Namespace of the list items", XR.Config(XR.Record("OrderLine", null, "urn:l")));
         RLOrderRecordList ign = new RLOrderRecordList();
         RLRecordXmlConfigRecordList ns = XR.Config(XR.Record("Order", null, "urn:po"));
         XR.Ext.MssXmlToRecordList(XR.ToXml(TD.Order(), ns, XR.Raw()), ign, ns, true, "", XR.Raw(), true, false, false);
