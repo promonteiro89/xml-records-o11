@@ -76,7 +76,7 @@ the published DLL and pass on the source.
 | KI-24 (BUG-07) | Low | XmlToRecordList | An XML attribute named like a nested record/list can throw. | Attribute lookup is limited to basic attributes. |
 | KI-25 (DOC-01) | Low | RecordListToXml | RecordListToXml's error for an invalid RecordList said 'deserialize' (also in 1.6.17). | It says 'serialize'. |
 
-## Fixed in 2.1.0 (unreleased)
+## Fixed in 2.1.0
 
 | ID | Sev | Action(s) | Defect | Fix |
 |---|---|---|---|---|

@@ -4,9 +4,9 @@ Releases of this repository, newest first. The `.xif` of each release is attache
 
 The Forge's 1.6.16 and 1.6.17 packages are earlier uploads with the same DLL, from before this repository. Release 2.0.0 here is newer than both, and the first one from this repository.
 
-## 2.1.0 (unreleased)
+## 2.1.0 (2026-12-01)
 
-Reading XML is safe with input from outside, and errors keep values out of the logs.
+Correct by default. Reading XML is safe with input from outside and no longer invents or drops values, writing follows each attribute's settings, Binary Data and lists of basic types are supported, errors keep values out of the logs, and both directions are about five times faster.
 
 - `XmlToRecordList` processed a DOCTYPE in the XML. The entities it declared were expanded, nested, up to 10,000,000 characters, so a few hundred bytes of input could use a lot of memory and CPU. A DOCTYPE is now skipped and no external DTD is fetched. A reference to an entity it declares makes the XML fail to load. Character references such as `&#65;` are still read (KI-28).
 - The XML declaration, a DOCTYPE, a comment, a processing instruction or text before the records, or between them inside `<RecordList>`, was taken as a record. It threw "The current node (xml) does not match the record definition", or `NullReferenceException` for a DOCTYPE named like the record. `<!DOCTYPE RecordList ...>` before `<RecordList>` gave no records and no error. The records are now the root element, or the elements inside a `<RecordList>` root, and everything else around them is skipped (KI-27).
