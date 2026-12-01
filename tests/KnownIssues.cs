@@ -151,6 +151,43 @@ public static class KnownIssues
         new[] { "KI-30", Fixed, "XmlToRecordListTests", "IgnoreXmlDeclarationAndNS True: a prefixed XML attribute is read by its local name" },
         new[] { "KI-30", Fixed, "XmlToRecordListTests", "IgnoreXmlDeclarationAndNS True: a prefixed <RecordList> root is skipped" },
         new[] { "KI-30", Fixed, "XmlToRecordListTests", "IgnoreXmlDeclarationAndNS True: 2,000 records, each with its own xmlns, are read in under a second" },
+        new[] { "KI-29", Fixed, "DateTimeTests", "an unreadable date longer than 100 characters is cut after 100 in the error" },
+
+        new[] { "KI-60", Open, "GeneratedShapeTests", "an entity-typed variable (ENInvoiceEntityRecord) is written named after the entity" },
+        new[] { "KI-60", Open, "GeneratedShapeTests", "an entity-typed list (Invoice List) is written with <Invoice> elements" },
+        new[] { "KI-60", Open, "GeneratedShapeTests", "<Invoice> is read into an entity-typed list (Invoice List)" },
+        new[] { "KI-60", Open, "GeneratedShapeTests", "an XmlConfig RecordName with the entity's name (Invoice) applies to an entity-typed list" },
+
+        new[] { "KI-61", Open, "GeneratedShapeTests", "a Text List attribute is written as its items (Child mode: <Item> elements)" },
+        new[] { "KI-61", Open, "GeneratedShapeTests", "a Text List attribute in Sequence mode repeats the attribute's element" },
+        new[] { "KI-61", Open, "GeneratedShapeTests", "an empty Text List is left out with the platform defaults" },
+        new[] { "KI-61", Open, "GeneratedShapeTests", "a Text List attribute is read from the child elements of its element" },
+
+        new[] { "KI-62", Open, "Backlog21Tests", "a list wrapper holding only a comment gives no items" },
+        new[] { "KI-62", Open, "Backlog21Tests", "an empty list wrapper with an XML attribute gives no items" },
+        new[] { "KI-62", Open, "Backlog21Tests", "a list wrapper whose children aren't items (<Line>) gives no items" },
+        new[] { "KI-62", Open, "Backlog21Tests", "round trip: a nested Order without lines doesn't take its parent's line" },
+        new[] { "KI-62", Open, "Backlog21Tests", "round trip: a nested record with an attribute named like its structure (Address) keeps its values" },
+        new[] { "KI-62", Open, "Backlog21Tests", "round trip: a missing nested record (Child mode) doesn't take its parent's XML attribute" },
+        new[] { "KI-62", Open, "Backlog21Tests", "a comment in a Child-mode wrapper doesn't empty the record" },
+        new[] { "KI-05", Fixed, "Backlog21Tests", "list items with a prefixed EffectiveName (p:OrderLine) are read" },
+        new[] { "KI-62", Open, "Backlog21Tests", "a hierarchical key (Order/OrderLine) applies to list items repeated under the attribute's name" },
+
+        new[] { "KI-63", Open, "Backlog21Tests", "round trip: a record with content and an empty Date Time attribute" },
+        new[] { "KI-63", Open, "Backlog21Tests", "content is all the element's text and CDATA, not only the first text node" },
+
+        new[] { "KI-64", Open, "Backlog21Tests", "an XML attribute of only a space keeps an Integer's default" },
+        new[] { "KI-64", Open, "Backlog21Tests", "an XML attribute of only a space keeps a Long Integer's default" },
+        new[] { "KI-64", Open, "Backlog21Tests", "an empty CDATA section keeps an Integer's default" },
+        new[] { "KI-64", Open, "Backlog21Tests", "a comment alone keeps a Decimal's default" },
+        new[] { "KI-64", Open, "Backlog21Tests", "a CDATA section of a space keeps a Boolean's default" },
+
+        new[] { "KI-65", Open, "Backlog21Tests", "NullableValue \"false\" (the text written) leaves out a Boolean false" },
+        new[] { "KI-65", Open, "Backlog21Tests", "NullableValue \"0\" leaves out a Decimal 0.0 (compared by value)" },
+        new[] { "KI-65", Open, "Backlog21Tests", "pt-PT thread culture: NullableValue \"1,5\" doesn't leave out a Decimal written 1.5" },
+
+        new[] { "KI-66", Open, "ConfigTests", "the same RecordName twice: ApplicationException naming the RecordName" },
+        new[] { "KI-66", Open, "ConfigTests", "the same attribute Name twice in a record: ApplicationException naming the attribute" },
 
         new[] { "KI-26", Fixed, "XmlToRecordListTests", "malformed XML, ShowXmlInLogs False: generic message without the XML" },
         new[] { "KI-26", Fixed, "XmlToRecordListTests", "empty XML: ApplicationException" },

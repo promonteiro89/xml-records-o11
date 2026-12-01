@@ -245,7 +245,7 @@ namespace OutSystems.NssXmlRecords
             document
                     .Descendants()
                     // an element whose descendants hold values in XML attributes is not empty
-                    .Where(e => ( e.IsEmpty || IsNullOrWhiteSpace(e.Value) ) && e.Attributes().Count() == 0
+                    .Where(e => ( e.IsEmpty || string.IsNullOrWhiteSpace(e.Value) ) && e.Attributes().Count() == 0
                                 && !e.Descendants().Any(d => d.Attributes().Any(a => !a.IsNamespaceDeclaration)))
                     .Remove();
 
@@ -253,24 +253,6 @@ namespace OutSystems.NssXmlRecords
             
 
             return xml;
-        }
-
-        //Check for Null or WhiteSpaces  
-        private static bool IsNullOrWhiteSpace(String value)
-        {
-            if (value == null) return true;
-
-            for (int i = 0; i < value.Length; i++)
-            {
-                if (!Char.IsWhiteSpace(value[i])) return false;
-            }
-
-            return true;
-        }
-
-        internal void MssRecordToXml(RCTestRecord tr)
-        {
-            throw new NotImplementedException();
         }
     } // CssXmlRecords
 

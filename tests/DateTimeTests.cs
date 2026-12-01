@@ -19,6 +19,7 @@ public static class DateTimeTests
         ReadEmptyAndWhitespace();
         ReadCustomFormats();
         ReadErrors();
+        ReadmeRules();
         RoundTrips();
     }
 
@@ -158,6 +159,28 @@ public static class DateTimeTests
         Exception e2 = XR.Throws(delegate { TD.ReadDate("Moment", "garbage-value", TD.Formats("dd.MM.yyyy HH:mm:ss", "", ""), true); });
         TestLog.Check("an unreadable date's message names the configured format",
             e2 != null && e2.Message.Contains("dd.MM.yyyy HH:mm:ss"), TestLog.Describe(e2));
+    }
+
+    // Rules the README's "Dates and times" section states.
+    private static void ReadmeRules()
+    {
+        // "the DateTime, Date and Time lists are tried in that order, whatever the attribute's type"
+        RCDefaultXmlConfigRecord shortForms = TD.Formats("", "yyMMdd", "HHmmss");
+        TestLog.Eq("TypeDateFormat yyMMdd and TypeTimeFormat HHmmss: 121110 in a Time attribute reads as the date 2012-11-10",
+            XR.D(2012, 11, 10), TD.TryReadDate("Clock", "121110", shortForms));
+        // "Fractions of a second longer than 7 digits are rejected"
+        TestLog.Check("a Date Time with eight fractional digits is rejected",
+            TD.TryReadDate("Moment", "2024-01-15T13:45:30.12345678", XR.Defaults()) is string,
+            TestLog.Show(TD.TryReadDate("Moment", "2024-01-15T13:45:30.12345678", XR.Defaults())));
+        TestLog.Check("a Time with eight fractional digits is rejected",
+            TD.TryReadDate("Clock", "13:45:30.12345678", XR.Defaults()) is string,
+            TestLog.Show(TD.TryReadDate("Clock", "13:45:30.12345678", XR.Defaults())));
+        // an unreadable date is echoed in the error (ShowXmlInLogs True) cut after 100 characters
+        string longValue = new string('9', 300);
+        Exception ex = XR.Throws(delegate { TD.ReadDate("Moment", longValue, XR.Defaults(), true); });
+        bool cut = ex != null && ex.Message.Contains(new string('9', 100) + "… (300 chars)") && !ex.Message.Contains(new string('9', 101))
+            && (ex.InnerException == null || !ex.InnerException.Message.Contains(new string('9', 101)));
+        TestLog.Check("an unreadable date longer than 100 characters is cut after 100 in the error", cut, TestLog.Describe(ex));
     }
 
     private static void RoundTrips()
