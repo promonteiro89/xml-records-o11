@@ -29,6 +29,8 @@ namespace OutSystems.NssXmlRecords
         private readonly bool _blankIsEmpty;
         private readonly bool _indent;
         private readonly HashSet<string> _validNames = new HashSet<string>(StringComparer.Ordinal);
+        // where an Integer, Long Integer or date is written before it goes to the output (PERF-02)
+        private readonly char[] _chars = new char[24];
 
         public RecordXmlSerializer(XmlSerializerConfig config)
         {
@@ -97,17 +99,6 @@ namespace OutSystems.NssXmlRecords
 
         // ------------------------------------------------------------------ records
 
-        private enum Shape { Element, XmlAttribute, Content, Record, RecordList, BasicList }
-
-        /// <summary>An attribute of a record's structure and how it is written.</summary>
-        private struct Field
-        {
-            public FieldInfo Info;
-            public string Name;   // the attribute's name, without the platform's ss prefix
-            public string Tag;    // its element's name, or the XML attribute's name (AttributePrefix removed)
-            public Shape Shape;
-        }
-
         /// <summary>A record about to be written, with its configuration.</summary>
         private sealed class OpenRecord
         {
@@ -115,7 +106,9 @@ namespace OutSystems.NssXmlRecords
             public string Hierarchy;       // "/Parent/Name": the parent part of its nested records' config keys
             public ISimpleRecord Structure;
             public XmlSerializerAttributeConfig Config;
-            public List<Field> Fields;
+            // its attributes, with how each one is written (FieldLayout: the attribute's name, the WriteTag
+            // of its element or XML attribute, and its Shape)
+            public FieldLayout[] Fields;
         }
 
         private OpenRecord Open(IRecord rec, string parentHierarchy)
@@ -131,42 +124,8 @@ namespace OutSystems.NssXmlRecords
             r.Structure = structValue;
             r.Hierarchy = parentHierarchy + "/" + recName;
             r.Config = _config.GetConfig(r.Hierarchy);
-            r.Fields = new List<Field>();
-
-            string attributePrefix = r.Config.AttributePrefix;
-            string contentPrefix = r.Config.ContentPrefix;
-            foreach (FieldInfo curField in structValue.GetType().GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
-            {
-                if (!curField.FieldType.IsSerializable || !curField.Name.TrimStart('_').StartsWith("ss", StringComparison.Ordinal))
-                    continue;
-
-                Field f = new Field();
-                f.Info = curField;
-                // Remove platform ss prefix
-                f.Name = curField.Name.TrimStart('_');
-                if (f.Name.StartsWith("ss", StringComparison.Ordinal))
-                    f.Name = f.Name.Substring(2);
-                f.Tag = r.Config.AttributeName(f.Name);
-
-                if (typeof(RecordList).IsAssignableFrom(curField.FieldType))
-                    f.Shape = Shape.RecordList;
-                else if (curField.FieldType.GetInterface("IRecord") != null)
-                    f.Shape = Shape.Record;
-                // a list of a basic type (a Text List: BasicTypeList, not a RecordList), item by item (BUG-24)
-                else if (TypeMapper.BasicListItemType(curField.FieldType) != null)
-                    f.Shape = Shape.BasicList;
-                else if (!string.IsNullOrEmpty(contentPrefix) && f.Tag.StartsWith(contentPrefix, StringComparison.Ordinal))
-                    f.Shape = Shape.Content;
-                else if (!string.IsNullOrEmpty(attributePrefix) && f.Tag.StartsWith(attributePrefix, StringComparison.Ordinal))
-                {
-                    f.Shape = Shape.XmlAttribute;
-                    //remove attribute prefix
-                    f.Tag = f.Tag.Substring(attributePrefix.Length);
-                }
-                else
-                    f.Shape = Shape.Element;
-                r.Fields.Add(f);
-            }
+            // the structure's attributes are known once per type, their layout once per config (PERF-01)
+            r.Fields = r.Config.Layout(RecordMaps.Structure(structValue.GetType())).Fields;
             return r;
         }
 
@@ -212,40 +171,39 @@ namespace OutSystems.NssXmlRecords
         /// <summary>The record's attributes written as XML attributes, in the order of the structure.</summary>
         private void CollectXmlAttributes(OpenRecord r, string elementName, List<KeyValuePair<string, string>> attributes)
         {
-            foreach (Field f in r.Fields)
+            foreach (FieldLayout f in r.Fields)
             {
-                if (f.Shape != Shape.XmlAttribute)
+                if (f.Shape != FieldShape.XmlAttribute)
                     continue;
                 string text;
                 if (Value(r, f, out text) != Outcome.Write)
                     continue;
-                CheckName(f.Tag, "the XML attribute of attribute '" + f.Name + "' of record '" + r.Name + "' (its AttributeName in XmlConfig, without the AttributePrefix)");
+                CheckName(f.WriteTag, "the XML attribute of attribute '" + f.Name + "' of record '" + r.Name + "' (its AttributeName in XmlConfig, without the AttributePrefix)");
 
                 int at = attributes.Count;
                 for (int i = 0; i < attributes.Count; i++)
                 {
-                    if (attributes[i].Key == f.Tag)
-                        throw new ApplicationException("Record '" + r.Name + "' would write the XML attribute '" + f.Tag + "' twice on element '" + elementName + "'. Check the AttributeName of attribute '" + f.Name + "' in XmlConfig.");
+                    if (attributes[i].Key == f.WriteTag)
+                        throw new ApplicationException("Record '" + r.Name + "' would write the XML attribute '" + f.WriteTag + "' twice on element '" + elementName + "'. Check the AttributeName of attribute '" + f.Name + "' in XmlConfig.");
                     // before the namespace declaration, where the earlier versions put it
                     if (at == attributes.Count && attributes[i].Key == "xmlns")
                         at = i;
                 }
-                attributes.Insert(at, new KeyValuePair<string, string>(f.Tag, text));
+                attributes.Insert(at, new KeyValuePair<string, string>(f.WriteTag, text));
             }
         }
 
         /// <summary>The record's attributes written inside its element, in the order of the structure.</summary>
         private void WriteElements(OpenRecord r)
         {
-            XmlSerializerAttributeConfig config = r.Config;
-            foreach (Field f in r.Fields)
+            foreach (FieldLayout f in r.Fields)
             {
                 switch (f.Shape)
                 {
-                    case Shape.XmlAttribute:
+                    case FieldShape.XmlAttribute:
                         break;
 
-                    case Shape.Content:
+                    case FieldShape.Content:
                     {
                         string text;
                         Outcome outcome = Value(r, f, out text);
@@ -257,50 +215,64 @@ namespace OutSystems.NssXmlRecords
                         break;
                     }
 
-                    case Shape.Element:
+                    case FieldShape.Element:
                     {
+                        object val = f.Map.Field.GetValue(r.Structure);
+                        // An Integer, a Long Integer, or a date in a default format, with no NullableValue
+                        // (or an empty one, which none of them matches): its characters, without a string
+                        // (PERF-02). They are never blank and need no check or escaping.
+                        if (string.IsNullOrEmpty(f.NullValue))
+                        {
+                            int length = _mapper.ValueChars(val, _chars);
+                            if (length > 0)
+                            {
+                                CheckName(f.WriteTag, "the element of attribute '" + f.Name + "' of record '" + r.Name + "' (its AttributeName in XmlConfig)");
+                                _out.ValueElement(f.WriteTag, _chars, length);
+                                break;
+                            }
+                        }
                         string text;
-                        Outcome outcome = Value(r, f, out text);
+                        Outcome outcome = Value(r, f, val, out text);
                         if (outcome == Outcome.Write)
                         {
-                            CheckName(f.Tag, "the element of attribute '" + f.Name + "' of record '" + r.Name + "' (its AttributeName in XmlConfig)");
-                            _out.ValueElement(f.Tag, text);
+                            CheckName(f.WriteTag, "the element of attribute '" + f.Name + "' of record '" + r.Name + "' (its AttributeName in XmlConfig)");
+                            _out.ValueElement(f.WriteTag, text);
                         }
                         else if (outcome == Outcome.Blank)
                             _out.LeftOutEmptyElement();
                         break;
                     }
 
-                    case Shape.Record:
+                    case FieldShape.Record:
                     {
-                        CheckName(f.Tag, "the element of attribute '" + f.Name + "' of record '" + r.Name + "' (its AttributeName in XmlConfig)");
-                        IRecord nested = f.Info.GetValue(r.Structure) as IRecord;
-                        bool exclude = config.ExcludeIfNull(f.Name);
-                        if (config.RecordMode(f.Name) == ERecordMode.Sequence)
+                        CheckName(f.WriteTag, "the element of attribute '" + f.Name + "' of record '" + r.Name + "' (its AttributeName in XmlConfig)");
+                        IRecord nested = f.Map.Field.GetValue(r.Structure) as IRecord;
+                        bool exclude = f.ExcludeIfNull;
+                        if (f.RecordMode == ERecordMode.Sequence)
                         {
-                            WriteRecordInSequence(f.Tag, nested, r.Hierarchy, exclude);
+                            WriteRecordInSequence(f.WriteTag, nested, r.Hierarchy, exclude);
                         }
                         else
                         {
-                            _out.StartElement(f.Tag, null);
+                            _out.StartElement(f.WriteTag, null);
                             WriteRecordElement(nested, r.Hierarchy, exclude);
                             _out.EndElement(exclude);
                         }
                         break;
                     }
 
-                    case Shape.RecordList:
+                    case FieldShape.RecordList:
                     {
-                        RecordList rl = f.Info.GetValue(r.Structure) as RecordList;
-                        bool exclude = config.ExcludeIfNull(f.Name);
+                        RecordList rl = f.Map.Field.GetValue(r.Structure) as RecordList;
+                        bool exclude = f.ExcludeIfNull;
                         if (rl.Empty && exclude)
                             break;
 
-                        bool wrapper = config.RecordListMode(f.Name) == ERecordListMode.Child;
+                        bool wrapper = f.RecordListMode == ERecordListMode.Child;
                         if (wrapper)
                         {
-                            CheckName(f.Tag, "the element of attribute '" + f.Name + "' of record '" + r.Name + "' (its AttributeName in XmlConfig)");
-                            _out.StartElement(f.Tag, null);
+                            CheckName(f.WriteTag, "the element of attribute '" + f.Name + "' of record '" + r.Name + "' (its AttributeName in XmlConfig)");
+                            _out.StartElement(f.WriteTag, null);
                         }
 
                         rl.Reset();
@@ -324,7 +296,7 @@ namespace OutSystems.NssXmlRecords
                         break;
                     }
 
-                    case Shape.BasicList:
+                    case FieldShape.BasicList:
                         WriteBasicList(r, f);
                         break;
                 }
@@ -337,18 +309,18 @@ namespace OutSystems.NssXmlRecords
         /// with its value's text, also when it is empty. An empty list is left out like an empty record
         /// list: when its ExcludeIfNull is True.
         /// </summary>
-        private void WriteBasicList(OpenRecord r, Field f)
+        private void WriteBasicList(OpenRecord r, FieldLayout f)
         {
-            IOSList list = f.Info.GetValue(r.Structure) as IOSList;
+            IOSList list = f.Map.Field.GetValue(r.Structure) as IOSList;
             bool empty = list == null || list.Empty;
-            bool exclude = r.Config.ExcludeIfNull(f.Name);
+            bool exclude = f.ExcludeIfNull;
             if (empty && exclude)
                 return;
 
-            CheckName(f.Tag, "the element of attribute '" + f.Name + "' of record '" + r.Name + "' (its AttributeName in XmlConfig)");
-            bool wrapper = r.Config.RecordListMode(f.Name) == ERecordListMode.Child;
+            CheckName(f.WriteTag, "the element of attribute '" + f.Name + "' of record '" + r.Name + "' (its AttributeName in XmlConfig)");
+            bool wrapper = f.RecordListMode == ERecordListMode.Child;
             if (wrapper)
-                _out.StartElement(f.Tag, null);
+                _out.StartElement(f.WriteTag, null);
 
             if (!empty)
             {
@@ -363,7 +335,7 @@ namespace OutSystems.NssXmlRecords
                         index++;
                         string text = _mapper.ValueText(items.Current);
                         CheckCharacters(text, "Item " + index.ToString(CultureInfo.InvariantCulture) + " of attribute '" + f.Name + "' of record '" + r.Name + "'");
-                        _out.ValueElement(wrapper ? ItemElement : f.Tag, text);
+                        _out.ValueElement(wrapper ? ItemElement : f.WriteTag, text);
                         list.Advance();
                     }
                 }
@@ -395,18 +367,22 @@ namespace OutSystems.NssXmlRecords
         }
 
         /// <summary>A basic attribute's text, and whether it is written.</summary>
-        private Outcome Value(OpenRecord r, Field f, out string text)
+        private Outcome Value(OpenRecord r, FieldLayout f, out string text)
         {
-            object val = f.Info.GetValue(r.Structure);
+            return Value(r, f, f.Map.Field.GetValue(r.Structure), out text);
+        }
+
+        private Outcome Value(OpenRecord r, FieldLayout f, object val, out string text)
+        {
             text = _mapper.ValueText(val);
 
-            if (r.Config.ExcludeIfNull(f.Name))
+            if (f.ExcludeIfNull)
             {
-                if (IsNullableValue(val, text, r.Config.NullValue(f.Name)))
+                if (IsNullableValue(val, text, f.NullValue))
                     return Outcome.Null;
-                if (_blankIsEmpty && f.Shape == Shape.Element && IsBlank(text))
+                if (_blankIsEmpty && f.Shape == FieldShape.Element && IsBlank(text))
                     return Outcome.Blank;
-                if (_blankIsEmpty && f.Shape == Shape.Content && IsBlank(text))
+                if (_blankIsEmpty && f.Shape == FieldShape.Content && IsBlank(text))
                 {
                     CheckCharacters(text, "The value of attribute '" + f.Name + "' of record '" + r.Name + "'");
                     return Outcome.Blank;
@@ -427,6 +403,11 @@ namespace OutSystems.NssXmlRecords
                 return false;
             if (text == nullValue)
                 return true;
+            // An empty NullableValue (the default) matches only empty text: the escaped text and the invariant
+            // text of a basic value aren't empty when its text isn't, and an empty number is no number
+            if (nullValue.Length == 0 && (val is string || val is int || val is long || val is decimal
+                || val is bool || val is DateTime || val is byte[]))
+                return false;
             // the text as the ExcludeIfNull False layout writes it (an earlier version compared with it)
             if (text.IndexOfAny(EscapedCharacters) >= 0 && System.Security.SecurityElement.Escape(text) == nullValue)
                 return true;
@@ -692,6 +673,20 @@ namespace OutSystems.NssXmlRecords
             BeforeElement(parent, parent.Depth + 1);
             _sb.Append('<').Append(name).Append('>');
             AppendText(text);
+            _sb.Append("</").Append(name).Append('>');
+            if (!_formatted && _indent)
+                _sb.Append(_newLine);
+            parent.Written = true;
+            parent.Substance = true;
+        }
+
+        /// <summary>An element holding a value whose characters need no escaping (digits, '-', 'T', ':').</summary>
+        public void ValueElement(string name, char[] chars, int length)
+        {
+            Frame parent = Top;
+            BeforeElement(parent, parent.Depth + 1);
+            _sb.Append('<').Append(name).Append('>');
+            _sb.Append(chars, 0, length);
             _sb.Append("</").Append(name).Append('>');
             if (!_formatted && _indent)
                 _sb.Append(_newLine);

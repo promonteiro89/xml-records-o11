@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Text;
 using OutSystems.HubEdition.RuntimePlatform.Db;
 using System.Reflection;
@@ -18,6 +19,19 @@ namespace OutSystems.NssXmlRecords
 
         public string _decimalCulture = "en-US";
         private readonly XmlDateTimeConverter _dateTimeConverter;
+        // TypeDecimalCulture, made on the first Decimal of the call and used for every other one (PERF-01). A
+        // culture that doesn't exist is an error at each Decimal, as before, and not when there is none.
+        private CultureInfo _culture;
+
+        private CultureInfo DecimalCulture
+        {
+            get
+            {
+                if (_culture == null)
+                    _culture = new CultureInfo(_decimalCulture);
+                return _culture;
+            }
+        }
 
         public TypeMapper(STDefaultXmlConfigStructure defaultConfig)
         {
@@ -50,10 +64,45 @@ namespace OutSystems.NssXmlRecords
             if (value is DateTime)
                 return _dateTimeConverter.ToText((DateTime)value);
             if (value is Decimal)
-                return ((Decimal)value).ToString(new CultureInfo(_decimalCulture));
+                return ((Decimal)value).ToString(DecimalCulture);
             if (value is byte[])
                 return Convert.ToBase64String((byte[])value); // xs:base64Binary; an empty Binary Data is empty text
             return value.ToString();
+        }
+
+        /// <summary>
+        /// ValueText of an Integer, a Long Integer, or a Date, Time or Date Time written with a default
+        /// format, into buffer (at least 20 characters) without making a string (PERF-02): the same
+        /// characters, none of which XML escapes. Returns their count; 0 when the value isn't one of those,
+        /// or is the null date (whose text is empty).
+        /// </summary>
+        public int ValueChars(object value, char[] buffer)
+        {
+            if (value is int)
+                return IntegerChars((int)value, buffer);
+            if (value is long)
+                return IntegerChars((long)value, buffer);
+            if (value is DateTime)
+                return _dateTimeConverter.ToChars((DateTime)value, buffer);
+            return 0;
+        }
+
+        // the number's invariant text, as long.ToString(CultureInfo.InvariantCulture) writes it
+        private static int IntegerChars(long value, char[] buffer)
+        {
+            ulong magnitude = value < 0 ? (ulong)(-(value + 1)) + 1 : (ulong)value;
+            int at = buffer.Length;
+            do
+            {
+                buffer[--at] = (char)('0' + (int)(magnitude % 10));
+                magnitude /= 10;
+            } while (magnitude != 0);
+            if (value < 0)
+                buffer[--at] = '-';
+            int length = buffer.Length - at;
+            if (at > 0)
+                Array.Copy(buffer, at, buffer, 0, length);
+            return length;
         }
 
         public object StringToType(string value, Type t)
@@ -98,7 +147,7 @@ namespace OutSystems.NssXmlRecords
         // sizes put them (en-US: 1,234,567.5), so "2,5" or "1,2345" is an error and not 25 or 12345.
         private decimal ParseDecimal(string value)
         {
-            CultureInfo culture = new CultureInfo(_decimalCulture);
+            CultureInfo culture = DecimalCulture;
             decimal result;
             if (Decimal.TryParse(value, NumberStyles.Number & ~NumberStyles.AllowThousands, culture, out result))
                 return result;
@@ -233,7 +282,7 @@ namespace OutSystems.NssXmlRecords
         }
         public IRecord GetEmptyRecord(Type recordType)
         {
-            ConstructorInfo ci = recordType.GetConstructor(new Type[] { typeof(string[]) });
+            ConstructorInfo ci = RecordMaps.EmptyConstructor(recordType);
             string[] argString = new string[] { "" };
             return ci.Invoke(new object[] { argString }) as IRecord;
         }
@@ -265,12 +314,90 @@ namespace OutSystems.NssXmlRecords
         }
 
         public void GetSimpleRecordInfo(IRecord rec, out String recName, out ISimpleRecord structValue, out FieldInfo recordTypeSubfield) {
-            recordTypeSubfield = null;
+            RecordMap map = RecordMaps.Record(rec.GetType());
+            recName = map.Name;
+            if (map.EntityName != null)
+                RegisterEntityName(recName, map.EntityName);
+            recordTypeSubfield = map.StructureField;
+            structValue = map.IsStructure ? (ISimpleRecord)rec : (ISimpleRecord)map.StructureField.GetValue(rec);
+        }
+    }
 
-            if (rec is ISimpleRecord) {
+    // BEGIN record maps (PERF-01)
+    /// <summary>An attribute of a structure or entity: an "ss" field of the generated type.</summary>
+    internal sealed class FieldMap
+    {
+        public readonly FieldInfo Field;
+        public readonly Type FieldType;
+        /// <summary>The attribute's name: the field's without leading underscores and the platform's ss prefix.</summary>
+        public readonly string Name;
+        public readonly bool IsRecordList;
+        public readonly bool IsRecord;
+        /// <summary>The item type of a list of a basic type (TypeMapper.BasicListItemType), or null.</summary>
+        public readonly Type BasicItemType;
 
+        public FieldMap(FieldInfo field)
+        {
+            Field = field;
+            FieldType = field.FieldType;
+            string name = field.Name.TrimStart('_');
+            Name = name.StartsWith("ss", StringComparison.Ordinal) ? name.Substring(2) : name;
+            IsRecordList = typeof(RecordList).IsAssignableFrom(FieldType);
+            IsRecord = FieldType.GetInterface("IRecord") != null;
+            BasicItemType = TypeMapper.BasicListItemType(FieldType);
+        }
+
+        /// <summary>A record, a record list or a list of a basic type: not a basic attribute.</summary>
+        public bool IsNested
+        {
+            get { return IsRecordList || IsRecord || BasicItemType != null; }
+        }
+    }
+
+    /// <summary>The attributes of a structure or entity type, in the order reflection gives its fields.</summary>
+    internal sealed class StructureMap
+    {
+        public readonly Type Type;
+        public readonly FieldMap[] Fields;
+
+        public StructureMap(Type type)
+        {
+            Type = type;
+            List<FieldMap> fields = new List<FieldMap>();
+            foreach (FieldInfo field in type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
+            {
+                if (field.FieldType.IsSerializable && field.Name.TrimStart('_').StartsWith("ss", StringComparison.Ordinal))
+                    fields.Add(new FieldMap(field));
+            }
+            Fields = fields.ToArray();
+        }
+    }
+
+    /// <summary>A record type as the actions see it: a structure or entity itself, or a record that holds one.</summary>
+    internal sealed class RecordMap
+    {
+        public readonly Type Type;
+        /// <summary>The record is the structure or entity itself (ISimpleRecord), not a record that holds one.</summary>
+        public readonly bool IsStructure;
+        /// <summary>The field of a record that holds its structure or entity; null when IsStructure.</summary>
+        public readonly FieldInfo StructureField;
+        /// <summary>The structure's or entity's name.</summary>
+        public readonly string Name;
+        /// <summary>
+        /// The entity's name (Invoice) of Service Studio's EN&lt;Name&gt;EntityRecord, whose record name is
+        /// InvoiceEntityRecord; null for any other type. TypeMapper.EntityName knows it once a record of the
+        /// type is seen in the call.
+        /// </summary>
+        public readonly string EntityName;
+
+        public RecordMap(Type type)
+        {
+            Type = type;
+            IsStructure = typeof(ISimpleRecord).IsAssignableFrom(type);
+            if (IsStructure)
+            {
                 // Try to fix the type names to what they would be without prefixes and suffixes ... but still very dependent of internals
-                recName = rec.GetType().Name;
+                string recName = type.Name;
                 if (recName.StartsWith("ST", StringComparison.Ordinal)) {
                     recName = recName.LeftCut("ST".Length);
                     if (recName.EndsWith("Structure", StringComparison.Ordinal)) {
@@ -283,21 +410,73 @@ namespace OutSystems.NssXmlRecords
                     } else if (recName.EndsWith("EntityRecord", StringComparison.Ordinal) && recName.Length > "EntityRecord".Length) {
                         // Service Studio's EN<Name>EntityRecord keeps the name <Name>EntityRecord, which is written
                         // (until 3.0, BRK-01); the entity's name is also read and taken as RecordName
-                        RegisterEntityName(recName, recName.RightCut("EntityRecord".Length));
+                        EntityName = recName.RightCut("EntityRecord".Length);
                     }
                 }
-
-                structValue = (ISimpleRecord)rec;
-
-            } else {
-                recordTypeSubfield = rec.GetType().GetFields().First(f => typeof(ISimpleRecord).IsAssignableFrom(f.FieldType));
-                structValue = (ISimpleRecord)recordTypeSubfield.GetValue(rec);
-
+                Name = recName;
+            }
+            else
+            {
+                StructureField = type.GetFields().First(f => typeof(ISimpleRecord).IsAssignableFrom(f.FieldType));
                 // Get name and remove platform ssST prefix
-                recName = recordTypeSubfield.Name.RemoveIfStartsWith("ssST").RemoveIfStartsWith("ssEN");
+                Name = StructureField.Name.RemoveIfStartsWith("ssST").RemoveIfStartsWith("ssEN");
             }
         }
     }
+
+    /// <summary>
+    /// What reflection says about each record and structure type, asked once per type and shared by every
+    /// call, reader and writer, on every thread. A map depends only on its type (names are compared
+    /// ordinally), and never on a call's XmlConfig, DefaultConfig or culture: what depends on those is kept
+    /// per call (XmlSerializerAttributeConfig.Layout). Thread safe: two threads that map a type at once
+    /// build equal maps and one is kept. A type that fails to map is not kept, so it fails the same way on
+    /// the next call. Bounded by the number of types: past MaxTypes (more than any application has; the
+    /// types of a republished module are new types) a cache starts again rather than growing.
+    /// </summary>
+    internal static class RecordMaps
+    {
+        private const int MaxTypes = 4096;
+
+        private static readonly ConcurrentDictionary<Type, RecordMap> Records = new ConcurrentDictionary<Type, RecordMap>();
+        private static readonly ConcurrentDictionary<Type, StructureMap> Structures = new ConcurrentDictionary<Type, StructureMap>();
+        // the constructor (string[]) that makes an empty record; null when the type has none
+        private static readonly ConcurrentDictionary<Type, ConstructorInfo> Constructors = new ConcurrentDictionary<Type, ConstructorInfo>();
+
+        public static RecordMap Record(Type type)
+        {
+            RecordMap map;
+            if (Records.TryGetValue(type, out map))
+                return map;
+            map = new RecordMap(type);
+            return Keep(Records, type, map);
+        }
+
+        public static StructureMap Structure(Type type)
+        {
+            StructureMap map;
+            if (Structures.TryGetValue(type, out map))
+                return map;
+            map = new StructureMap(type);
+            return Keep(Structures, type, map);
+        }
+
+        public static ConstructorInfo EmptyConstructor(Type type)
+        {
+            ConstructorInfo constructor;
+            if (Constructors.TryGetValue(type, out constructor))
+                return constructor;
+            constructor = type.GetConstructor(new Type[] { typeof(string[]) });
+            return Keep(Constructors, type, constructor);
+        }
+
+        private static T Keep<T>(ConcurrentDictionary<Type, T> cache, Type type, T value)
+        {
+            if (cache.Count >= MaxTypes)
+                cache.Clear();
+            return cache.GetOrAdd(type, value);
+        }
+    }
+    // END record maps
 
     // BEGIN XmlDateTimeConverter
     /// <summary>
@@ -334,12 +513,17 @@ namespace OutSystems.NssXmlRecords
         private readonly FormatList _dateTimeFormats;
         private readonly FormatList _dateFormats;
         private readonly FormatList _timeFormats;
+        // none of the three settings has formats of its own: the plain ISO forms are read directly
+        private readonly bool _defaultParseFormats;
 
         public XmlDateTimeConverter(string dateTimeFormats, string dateFormats, string timeFormats)
         {
             _dateTimeFormats = FormatList.Create(dateTimeFormats, DefaultDateTimeFormats, DefaultDateTimeOutputFormat, DefaultDateTimeDescription);
             _dateFormats = FormatList.Create(dateFormats, DefaultDateFormats, DefaultDateOutputFormat, DefaultDateDescription);
             _timeFormats = FormatList.Create(timeFormats, DefaultTimeFormats, DefaultTimeOutputFormat, DefaultTimeDescription);
+            _defaultParseFormats = _dateTimeFormats.ParseFormats == DefaultDateTimeFormats
+                && _dateFormats.ParseFormats == DefaultDateFormats
+                && _timeFormats.ParseFormats == DefaultTimeFormats;
         }
 
         /// <summary>The value's text in the output format (empty for the null date), not escaped.</summary>
@@ -359,8 +543,73 @@ namespace OutSystems.NssXmlRecords
             return value.ToString(format, CultureInfo.InvariantCulture);
         }
 
+        /// <summary>
+        /// ToText into a buffer of at least 19 characters, for a value written with a default output format
+        /// ("yyyy-MM-ddTHH:mm:ss", "yyyy-MM-dd" or "HH:mm:ss"): the same characters, without the format
+        /// being interpreted (PERF-02). Returns their count; 0 for the null date, whose text is empty, and
+        /// for a value whose format is a configured one.
+        /// </summary>
+        public int ToChars(DateTime value, char[] buffer)
+        {
+            if (value == NullDate || value == DateTime.MinValue)
+                return 0;
+
+            bool date, time;
+            if (value.Date == NullDate && value.TimeOfDay != TimeSpan.Zero)
+            {
+                if ((object)_timeFormats.OutputFormat != (object)DefaultTimeOutputFormat) return 0;
+                date = false; time = true;
+            }
+            else if (value.TimeOfDay == TimeSpan.Zero)
+            {
+                if ((object)_dateFormats.OutputFormat != (object)DefaultDateOutputFormat) return 0;
+                date = true; time = false;
+            }
+            else
+            {
+                if ((object)_dateTimeFormats.OutputFormat != (object)DefaultDateTimeOutputFormat) return 0;
+                date = true; time = true;
+            }
+
+            int n = 0;
+            if (date)
+            {
+                int year = value.Year;
+                TwoDigits(buffer, 0, year / 100);
+                TwoDigits(buffer, 2, year % 100);
+                buffer[4] = '-';
+                TwoDigits(buffer, 5, value.Month);
+                buffer[7] = '-';
+                TwoDigits(buffer, 8, value.Day);
+                n = 10;
+                if (time)
+                    buffer[n++] = 'T';
+            }
+            if (time)
+            {
+                TwoDigits(buffer, n, value.Hour);
+                buffer[n + 2] = ':';
+                TwoDigits(buffer, n + 3, value.Minute);
+                buffer[n + 5] = ':';
+                TwoDigits(buffer, n + 6, value.Second);
+                n += 8;
+            }
+            return n;
+        }
+
+        private static void TwoDigits(char[] buffer, int index, int value)
+        {
+            buffer[index] = (char)('0' + value / 10);
+            buffer[index + 1] = (char)('0' + value % 10);
+        }
+
         public DateTime FromXml(string value)
         {
+            // the plain ISO forms, as the default formats read them, without trying each format (PERF-02)
+            DateTime plain;
+            if (_defaultParseFormats && TryParsePlain(value, out plain))
+                return plain;
+
             if (string.IsNullOrWhiteSpace(value))
                 return NullDate;
 
@@ -399,6 +648,58 @@ namespace OutSystems.NssXmlRecords
                 _dateTimeFormats.Description,
                 _dateFormats.Description,
                 _timeFormats.Description));
+        }
+
+        /// <summary>
+        /// Reads "yyyy-MM-ddTHH:mm:ss" (or with a space for the T), "yyyy-MM-dd" and "HH:mm:ss" when every
+        /// part is two ASCII digits in range, with the result the default formats give: the date and time as
+        /// written, the date alone, or the time on 1900-01-01, of Kind Unspecified. Anything else (a
+        /// fraction, a zone, white space, a value out of range) is left to the formats.
+        /// </summary>
+        private static bool TryParsePlain(string value, out DateTime result)
+        {
+            result = default(DateTime);
+            if (value == null)
+                return false;
+            int year = 1900, month = 1, day = 1, hour = 0, minute = 0, second = 0;
+            int time = -1;
+            if (value.Length == 19)
+            {
+                if (value[10] != 'T' && value[10] != ' ') return false;
+                time = 11;
+            }
+            else if (value.Length == 8)
+                time = 0;
+            else if (value.Length != 10)
+                return false;
+
+            if (value.Length != 8)
+            {
+                if (value[4] != '-' || value[7] != '-') return false;
+                int century = Digits(value, 0), years = Digits(value, 2);
+                month = Digits(value, 5);
+                day = Digits(value, 8);
+                if (century < 0 || years < 0 || month < 1 || month > 12 || day < 1) return false;
+                year = century * 100 + years;
+                if (year < 1 || day > DateTime.DaysInMonth(year, month)) return false;
+            }
+            if (time >= 0)
+            {
+                if (value[time + 2] != ':' || value[time + 5] != ':') return false;
+                hour = Digits(value, time);
+                minute = Digits(value, time + 3);
+                second = Digits(value, time + 6);
+                if (hour < 0 || hour > 23 || minute < 0 || minute > 59 || second < 0 || second > 59) return false;
+            }
+            result = new DateTime(year, month, day, hour, minute, second);
+            return true;
+        }
+
+        // the number in the two ASCII digits at value[index], or -1
+        private static int Digits(string value, int index)
+        {
+            int a = value[index] - '0', b = value[index + 1] - '0';
+            return a < 0 || a > 9 || b < 0 || b > 9 ? -1 : a * 10 + b;
         }
 
         internal static string EchoValue(string value)
