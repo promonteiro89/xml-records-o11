@@ -87,6 +87,9 @@ ar-SA, invariant). Four kinds of call take turns:
 
 C and N call the two private methods by reflection, because a whole-document text pass is where a
 rewrite is most likely to differ on unusual input; they must keep their names and signatures.
+2.1.0 removed `ClearXmlNamespaces` (KI-30: the XML is no longer edited as text), so N calls only work on
+earlier builds. To compare a 2.1 build with an earlier one, use `--only read` and expect differences only
+in XML with namespaces or prefixes (KI-05, KI-30).
 
 Options: `--only write|read|clean|strip`, `--from n`, `--verbose` (adds the inputs to each line), and
 `--threads n`: the same calls on n threads at once, written in the same order. Its output must be

@@ -5,7 +5,6 @@ using System.Xml;
 using System.Text;
 using System.Xml.Linq;
 using System.Linq;
-using System.Text.RegularExpressions;
 using System.Collections.Generic;
 
 namespace OutSystems.NssXmlRecords
@@ -161,7 +160,8 @@ namespace OutSystems.NssXmlRecords
                     {
                         ssXml = ssXml.Substring(declarationEnd + 2);
                     }
-                    ssXml = ClearXmlNamespaces(ssXml);
+                    // namespaces are not removed from the text: names are matched by their local name
+                    // (XmlNames in RecordXmlDeserializer.cs)
                 }
                 LoadWithoutDtd(doc, ssXml);
 
@@ -191,7 +191,7 @@ namespace OutSystems.NssXmlRecords
             // The records are the root element, or the elements inside a <RecordList> root. The XML
             // declaration, comments, processing instructions and text around them are not records.
             List<XmlNode> nodes = new List<XmlNode>();
-            if (root.Name == "RecordList" && ssBypassRootRecordListNode)
+            if (ssBypassRootRecordListNode && XmlNames.Matches(root, "RecordList", ssIgnoreXmlDeclarationAndNS))
             {
                 foreach (XmlNode child in root.ChildNodes)
                 {
@@ -207,7 +207,7 @@ namespace OutSystems.NssXmlRecords
             if (string.IsNullOrEmpty(ssDefaultConfig.ssSTDefaultXmlConfig.ssAttributePrefix))
                 ssDefaultConfig.ssSTDefaultXmlConfig.ssAttributePrefix = ssAttributePrefix;
 
-            RecordXmlDeserializer serializer = new RecordXmlDeserializer(recordList, new XmlSerializerConfig(ssXmlConfig, ssDefaultConfig), ssShowXmlInLogs);
+            RecordXmlDeserializer serializer = new RecordXmlDeserializer(recordList, new XmlSerializerConfig(ssXmlConfig, ssDefaultConfig), ssShowXmlInLogs, ssIgnoreXmlDeclarationAndNS);
             serializer.Deserialize(nodes);
 
 		} // MssXmlToRecordList
@@ -236,23 +236,6 @@ namespace OutSystems.NssXmlRecords
                 i++;
             return string.CompareOrdinal(xml, i, "<?xml", 0, 5) == 0
                 && i + 5 < xml.Length && char.IsWhiteSpace(xml[i + 5]);
-        }
-
-        private static string ClearXmlNamespaces(string xml)
-        {
-     
-            Regex vobjRegex = new Regex("<[^>]*((xmlns(:\\w+)?)|(xsi(:\\w+)?))\\s*=\\s*(\"[^\"]*\")[^>]*>");
-            Regex vobjRegexReplace = new Regex("((xmlns(:\\w+)?)|(xsi(:\\w+)?))\\s*=\\s*(\"[^\"]*\")");
-
-            Match vobjMatch = vobjRegex.Match(xml);
-
-            while (vobjMatch.Success)
-            {
-                xml = xml.Replace(vobjMatch.Value, vobjRegexReplace.Replace(vobjMatch.Value, ""));
-
-                vobjMatch = vobjRegex.Match(xml);
-            }
-            return xml;
         }
 
         private static string ClearXmlEmptyElements(string xml)

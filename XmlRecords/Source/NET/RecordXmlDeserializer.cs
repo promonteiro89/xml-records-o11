@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections;
+using System.Collections.Generic;
 using OutSystems.HubEdition.RuntimePlatform.Db;
 using System.Reflection;
 using System.Xml;
@@ -13,13 +14,16 @@ namespace OutSystems.NssXmlRecords
         private RecordList _rl;
         // ShowXmlInLogs: when false, an error names the element and its type, never its value
         private readonly bool _showValues;
+        // IgnoreXmlDeclarationAndNS: names are matched by their local name (XmlNames)
+        private readonly bool _localNames;
 
 
-        public RecordXmlDeserializer(RecordList rl, XmlSerializerConfig config, bool showValues)
+        public RecordXmlDeserializer(RecordList rl, XmlSerializerConfig config, bool showValues, bool localNames)
         {
             this._rl = rl;
             this._config = config;
             this._showValues = showValues;
+            this._localNames = localNames;
         }
 
         public void Deserialize(IEnumerable nodes)
@@ -43,7 +47,7 @@ namespace OutSystems.NssXmlRecords
                 {
                     string effectiveName = _config.GetConfig(parentHierarchy + "/" + recName).EffectiveName;
                     if (string.IsNullOrEmpty(effectiveName)) effectiveName = recName;
-                    if (node.Name != effectiveName)
+                    if (!XmlNames.Matches(node, effectiveName, _localNames))
                         throw new ApplicationException("The current node (" + node.Name + ") does not match the record definition (" + recName + ")"
                             + (effectiveName != recName ? ", whose EffectiveName is " + effectiveName : string.Empty));
                 }
@@ -126,11 +130,11 @@ namespace OutSystems.NssXmlRecords
                     //remove attribute prefix
                     tagName = tagName.Substring(config.AttributePrefix.Length);
 
-                    elem = node.Attributes[tagName];
+                    elem = XmlNames.Attribute(node, tagName, _localNames);
                 }
                 else if (node.ChildNodes.Count > 1 || (node.ChildNodes.Count == 1 && node.ChildNodes[0].NodeType != XmlNodeType.Text))
                 {
-                    elem = node[tagName];
+                    elem = XmlNames.FirstChild(node, tagName, _localNames);
                     if (elem == null && isRecordList) 
                     {   // allow searching in sequence mode for recordlists
                         elem = node;
@@ -142,9 +146,10 @@ namespace OutSystems.NssXmlRecords
                     elem = node;
 
                     // an XML attribute is the value of a basic attribute only, never a record or a list
-                    if (!isRecord && !isRecordList && node.Attributes[tagName] != null && !string.IsNullOrEmpty(node.Attributes[tagName].InnerXml))
+                    XmlAttribute xmlAttribute = isRecord || isRecordList ? null : XmlNames.Attribute(node, tagName, _localNames);
+                    if (xmlAttribute != null && !string.IsNullOrEmpty(xmlAttribute.InnerXml))
                     {
-                        elem = node.Attributes[tagName];
+                        elem = xmlAttribute;
                     }
                 }
 
@@ -155,15 +160,16 @@ namespace OutSystems.NssXmlRecords
                     {
                         if (isRecord || isRecordList)
                         {
-                            if (elem == null || elem.Attributes.Count == 0)
+                            if (elem == null || XmlNames.AttributeCount(elem, _localNames) == 0)
                                 continue;
                         }
                         else
                         {
                             //Try to look into the attributes, if there is no node
-                            if (node.Attributes[tagName] != null && !string.IsNullOrEmpty(node.Attributes[tagName].InnerXml))
+                            XmlAttribute xmlAttribute = XmlNames.Attribute(node, tagName, _localNames);
+                            if (xmlAttribute != null && !string.IsNullOrEmpty(xmlAttribute.InnerXml))
                             {
-                                elem = node.Attributes[tagName];
+                                elem = xmlAttribute;
                             }
                             else
                             {
@@ -180,7 +186,7 @@ namespace OutSystems.NssXmlRecords
                     XmlSerializerAttributeConfig childConfig = _config.GetConfig(parentHierarchy + "/" + childRecName);
                     childRecName = string.IsNullOrEmpty(childConfig.EffectiveName) ? childRecName : childConfig.EffectiveName;
 
-                    if (elem.ChildNodes.Count == 1 && elem.ChildNodes[0].Name == childRecName)
+                    if (elem.ChildNodes.Count == 1 && XmlNames.Matches(elem.ChildNodes[0], childRecName, _localNames))
                         elem = elem.ChildNodes[0];
 
                     IRecord curRec = _config.TypeMapper.GetEmptyRecord(curField.FieldType);
@@ -199,11 +205,11 @@ namespace OutSystems.NssXmlRecords
                     XmlSerializerAttributeConfig childConfig = _config.GetConfig(parentHierarchy + "/" + childRecName);
                     childRecName = string.IsNullOrEmpty(childConfig.EffectiveName) ? childRecName : childConfig.EffectiveName;
 
-                    this.Deserialize(elem.SelectNodes("./" + childRecName), rlValue as RecordList, parentHierarchy + "/" + recName, true);
+                    this.Deserialize(XmlNames.ChildElements(elem, childRecName, _localNames), rlValue as RecordList, parentHierarchy + "/" + recName, true);
                     RecordList resultList = (RecordList)rlValue;
                     if (resultList.Empty) //if the resultList is empty maybe the records are in sequence, lets try to retreive them by tagName
                     {                     //like the case of records, therefore we cannot validate record the name
-                        this.Deserialize(elem.ParentNode.SelectNodes("./" + tagName), rlValue as RecordList, parentHierarchy, false);
+                        this.Deserialize(XmlNames.ChildElements(elem.ParentNode, tagName, _localNames), rlValue as RecordList, parentHierarchy, false);
                     }
                 }
                 else
@@ -244,5 +250,82 @@ namespace OutSystems.NssXmlRecords
 
 
 
+    }
+
+    // How XmlToRecordList matches a name it expects (a record's name or EffectiveName, an attribute's
+    // name or AttributeName) to the XML.
+    // IgnoreXmlDeclarationAndNS False: by the qualified name, as written in the XML (p:Order matches p:Order
+    // only). True: by the local name, so the prefix of the XML and of the configured name are both left out
+    // (Order, p:Order and q:Order match a configured Order or p:Order), and the namespace declarations
+    // (xmlns, xmlns:*) and xsi:* attributes are not XML attributes of a record. The namespace URI is never
+    // compared: an element in a default namespace matches by its name in both modes.
+    internal static class XmlNames
+    {
+        internal static string LocalPart(string name)
+        {
+            int colon = name.LastIndexOf(':');
+            return colon < 0 ? name : name.Substring(colon + 1);
+        }
+
+        internal static bool Matches(XmlNode node, string name, bool localNames)
+        {
+            return localNames ? node.LocalName == LocalPart(name) : node.Name == name;
+        }
+
+        // xmlns, xmlns:p and xsi:type are not values of the record when names are matched by local name
+        private static bool IsIgnored(XmlAttribute attribute)
+        {
+            string prefix = attribute.Prefix;
+            return prefix == "xmlns" || prefix == "xsi" || (prefix.Length == 0 && attribute.LocalName == "xmlns");
+        }
+
+        internal static XmlAttribute Attribute(XmlNode node, string name, bool localNames)
+        {
+            if (!localNames)
+                return node.Attributes[name];
+            string local = LocalPart(name);
+            foreach (XmlAttribute attribute in node.Attributes)
+            {
+                if (attribute.LocalName == local && !IsIgnored(attribute))
+                    return attribute;
+            }
+            return null;
+        }
+
+        internal static int AttributeCount(XmlNode node, bool localNames)
+        {
+            if (!localNames)
+                return node.Attributes.Count;
+            int count = 0;
+            foreach (XmlAttribute attribute in node.Attributes)
+            {
+                if (!IsIgnored(attribute))
+                    count++;
+            }
+            return count;
+        }
+
+        // The first child element with the name, as XmlNode's indexer gives it
+        internal static XmlNode FirstChild(XmlNode node, string name, bool localNames)
+        {
+            for (XmlNode child = node.FirstChild; child != null; child = child.NextSibling)
+            {
+                if (child.NodeType == XmlNodeType.Element && Matches(child, name, localNames))
+                    return child;
+            }
+            return null;
+        }
+
+        // The child elements with the name, in document order
+        internal static List<XmlNode> ChildElements(XmlNode node, string name, bool localNames)
+        {
+            List<XmlNode> elements = new List<XmlNode>();
+            for (XmlNode child = node.FirstChild; child != null; child = child.NextSibling)
+            {
+                if (child.NodeType == XmlNodeType.Element && Matches(child, name, localNames))
+                    elements.Add(child);
+            }
+            return elements;
+        }
     }
 }
