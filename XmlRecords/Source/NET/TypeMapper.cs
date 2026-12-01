@@ -202,6 +202,27 @@ namespace OutSystems.NssXmlRecords
             return ci.Invoke(new object[] { argString }) as IRecord;
         }
 
+        // The record names of the entity records seen (EN<Name>EntityRecord: <Name>EntityRecord) with their
+        // entity's name (<Name>). An entity record has only basic attributes, so its name is always the last
+        // name of a config key.
+        private readonly Dictionary<string, string> _entityNames = new Dictionary<string, string>();
+
+        private void RegisterEntityName(string recName, string entityName)
+        {
+            _entityNames[recName] = entityName;
+        }
+
+        /// <summary>
+        /// The entity's name (Invoice) of a record named after an entity-typed record (InvoiceEntityRecord, from
+        /// ENInvoiceEntityRecord) that GetSimpleRecordInfo has named; null for any other record name. XmlToRecordList
+        /// reads the record from an element with either name, and a RecordName with either name applies to it.
+        /// </summary>
+        public string EntityName(string recName)
+        {
+            string entityName;
+            return recName != null && _entityNames.TryGetValue(recName, out entityName) ? entityName : null;
+        }
+
         public void GetSimpleRecordInfo(IRecord rec, out String recName, out ISimpleRecord structValue) {
             FieldInfo dummy;
             GetSimpleRecordInfo(rec, out recName, out structValue, out dummy);
@@ -223,6 +244,10 @@ namespace OutSystems.NssXmlRecords
                     recName = recName.LeftCut("EN".Length);
                     if (recName.EndsWith("Entity", StringComparison.Ordinal)) {
                         recName = recName.RightCut("Entity".Length);
+                    } else if (recName.EndsWith("EntityRecord", StringComparison.Ordinal) && recName.Length > "EntityRecord".Length) {
+                        // Service Studio's EN<Name>EntityRecord keeps the name <Name>EntityRecord, which is written
+                        // (until 3.0, BRK-01); the entity's name is also read and taken as RecordName
+                        RegisterEntityName(recName, recName.RightCut("EntityRecord".Length));
                     }
                 }
 

@@ -164,8 +164,18 @@ public static class KnownIssues
 
         new[] { "KI-60", Open, "GeneratedShapeTests", "an entity-typed variable (ENInvoiceEntityRecord) is written named after the entity" },
         new[] { "KI-60", Open, "GeneratedShapeTests", "an entity-typed list (Invoice List) is written with <Invoice> elements" },
-        new[] { "KI-60", Open, "GeneratedShapeTests", "<Invoice> is read into an entity-typed list (Invoice List)" },
-        new[] { "KI-60", Open, "GeneratedShapeTests", "an XmlConfig RecordName with the entity's name (Invoice) applies to an entity-typed list" },
+        new[] { "KI-60", Open, "GeneratedShapeTests", "a structure's entity-typed record and list attributes are written named after the entity (RecordMode Child)" },
+
+        new[] { "KI-80", Fixed, "GeneratedShapeTests", "<Invoice> is read into an entity-typed list (Invoice List)" },
+        new[] { "KI-80", Fixed, "GeneratedShapeTests", "an XmlConfig RecordName with the entity's name (Invoice) applies to an entity-typed list" },
+        new[] { "KI-80", Fixed, "GeneratedShapeTests", "<InvoiceEntityRecord> and <Invoice> in one RecordList are both read into an entity-typed list" },
+        new[] { "KI-80", Fixed, "GeneratedShapeTests", "an XmlConfig RecordName with the entity's name (Invoice) applies when reading an entity-typed list" },
+        new[] { "KI-80", Fixed, "GeneratedShapeTests", "RecordName Invoice with EffectiveName Bill: an entity-typed list is written and read as <Bill>" },
+        new[] { "KI-80", Fixed, "GeneratedShapeTests", "RecordName Invoice with EffectiveName Bill: <Invoice> doesn't match an entity-typed list" },
+        new[] { "KI-80", Fixed, "GeneratedShapeTests", "an element named otherwise: the error names the record and the entity's name" },
+        new[] { "KI-80", Fixed, "GeneratedShapeTests", "<Invoice> is read into a structure's entity-typed record (RecordMode Child) and list" },
+        new[] { "KI-80", Fixed, "GeneratedShapeTests", "<Invoice> items without a wrapper are read into a structure's entity-typed list" },
+        new[] { "KI-80", Fixed, "GeneratedShapeTests", "an XmlConfig RecordName Ledger/Invoice applies to a structure's entity-typed record and list items" },
 
         new[] { "KI-61", Open, "GeneratedShapeTests", "a Text List attribute is written as its items (Child mode: <Item> elements)" },
         new[] { "KI-61", Open, "GeneratedShapeTests", "a Text List attribute in Sequence mode repeats the attribute's element" },

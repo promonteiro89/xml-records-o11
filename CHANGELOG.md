@@ -30,6 +30,7 @@ Reading XML is safe with input from outside, and errors keep values out of the l
 - In a record with a content (`Cont_`) attribute, an element holding only text gave that text to every other attribute too, so a record with content and an empty Date attribute threw on its own round trip with the platform defaults. The text now goes to the content attribute only (KI-75).
 - A record element holding text with a comment or a CDATA section, such as `<Test><![CDATA[abc]]></Test>`, was read as if it had child elements and came back empty. Only elements count as child elements now (KI-76).
 - A blank value threw "Unable to convert xml value" for Integer, Long Integer, Decimal and Boolean: `Number=" "`, `<![CDATA[]]>`, `<![CDATA[ ]]>` or an element holding only a comment. It now keeps the attribute's default, as it already did for `<Number> </Number>` and for dates (KI-77).
+- An entity-typed variable or list, such as an `Invoice List` (Service Studio's `ENInvoiceEntityRecord`), couldn't read `<Invoice>`, the entity's name: it threw "The current node (Invoice) does not match the record definition (InvoiceEntityRecord)". A RecordXmlConfig with RecordName `Invoice` didn't apply to it either, only `InvoiceEntityRecord` did. Both names are now read, at the top and inside a structure, and RecordName `Invoice` applies when writing and when reading. An aggregate's record holding the entity, already written and read as `<Invoice>`, is unchanged (KI-80).
 - The descriptions of XmlToRecordList's Xml, IgnoreXmlDeclarationAndNS, BypassComments and ShowXmlInLogs inputs say which elements are records, that a DOCTYPE is skipped, how names with a prefix are matched, and what errors show with ShowXmlInLogs True and False.
 
 Behaviour changes: check these before upgrading.
@@ -51,6 +52,9 @@ Behaviour changes: check these before upgrading.
 - A record with a content (`Cont_`) attribute no longer gives its element's text to its other attributes.
 - A blank Integer, Long Integer, Decimal or Boolean value keeps the default instead of throwing. Text keeps a value of only spaces, as before. When an attribute's element has no value (blank, or only a comment), the record element's XML attribute with the same name is read instead, as it already was for an empty element.
 - A record or list attribute whose name or AttributeName starts with the AttributePrefix or the ContentPrefix is never read. It was not read before either, except that it could throw `NullReferenceException`, for example when the record element had an XML attribute with that name.
+- An entity-typed variable or list reads `<Invoice>` as well as `<InvoiceEntityRecord>`, unless an EffectiveName is set, and a RecordXmlConfig with RecordName `Invoice` (or `Parent/Invoice`) now applies to it, when writing too. When entries with both names fit, `InvoiceEntityRecord` wins. Its "does not match" error now ends with `, or its entity's name Invoice`.
+
+Known limitation: an entity-typed variable or list is still written as `<InvoiceEntityRecord>`, not `<Invoice>`. Writing the entity's name changes the XML that other systems receive, so it waits for 3.0 (KI-60). Workaround: a RecordXmlConfig with RecordName `Invoice` and EffectiveName `Invoice`, which `XmlToRecordList` reads back with the same XmlConfig.
 
 ## 2.0.1 (2026-11-30)
 

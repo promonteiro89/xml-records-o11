@@ -40,11 +40,11 @@ namespace OutSystems.NssXmlRecords
             {
                 if (validateRecordName)
                 {
-                    string effectiveName = _config.GetConfig(parentHierarchy + "/" + recName).EffectiveName;
-                    if (string.IsNullOrEmpty(effectiveName)) effectiveName = recName;
-                    if (!XmlNames.Matches(node, effectiveName, _localNames))
+                    RecordNames names = Names(recName, _config.GetConfig(parentHierarchy + "/" + recName));
+                    if (!names.Match(node, _localNames))
                         throw new ApplicationException("The current node (" + node.Name + ") does not match the record definition (" + recName + ")"
-                            + (effectiveName != recName ? ", whose EffectiveName is " + effectiveName : string.Empty));
+                            + (names.Name != recName ? ", whose EffectiveName is " + names.Name
+                                : names.EntityName != null ? ", or its entity's name " + names.EntityName : string.Empty));
                 }
                 IRecord rec = _config.TypeMapper.GetEmptyRecord(rl);
                 LoadRecord(rec, node, parentHierarchy);
@@ -112,6 +112,8 @@ namespace OutSystems.NssXmlRecords
         // |                              |    (items without a wrapper), unless RecordListMode is Child and the   |
         // |                              |    item's name is the element of another attribute of the record.      |
         //
+        // Named after the record or the item: its EffectiveName, or without one its name; the record of an
+        // entity-typed variable or list (EN<Name>EntityRecord) by <Name>EntityRecord or by <Name>.
         // A value is blank when it is empty or, for any type but Text, only white space: a blank value
         // keeps the attribute's default. Names are compared by XmlNames. Config keys are built as the writer
         // builds them: Parent/Record for a record, Parent/Record/Child for a nested record or list item.
@@ -210,10 +212,10 @@ namespace OutSystems.NssXmlRecords
 
             _config.TypeMapper.GetSimpleRecordInfo(curField.GetValue(structValue) as IRecord, out string childRecName, out ISimpleRecord childStruct);
             XmlSerializerAttributeConfig childConfig = _config.GetConfig(hierarchy + "/" + childRecName);
-            string childName = string.IsNullOrEmpty(childConfig.EffectiveName) ? childRecName : childConfig.EffectiveName;
+            RecordNames childNames = Names(childRecName, childConfig);
 
             XmlNode inner = XmlNames.SingleChildElement(elem);
-            if (inner != null && XmlNames.Matches(inner, childName, _localNames))
+            if (inner != null && childNames.Match(inner, _localNames))
             {
                 if (config.RecordMode(attName) == ERecordMode.Child)
                     elem = inner;
@@ -236,12 +238,12 @@ namespace OutSystems.NssXmlRecords
             IRecord childEmptyRec = _config.TypeMapper.GetEmptyRecord(rlValue);
             _config.TypeMapper.GetSimpleRecordInfo(childEmptyRec, out string childRecName, out ISimpleRecord childStruct);
             XmlSerializerAttributeConfig childConfig = _config.GetConfig(hierarchy + "/" + childRecName);
-            string childName = string.IsNullOrEmpty(childConfig.EffectiveName) ? childRecName : childConfig.EffectiveName;
+            RecordNames childNames = Names(childRecName, childConfig);
 
             XmlNode elem = XmlNames.FirstChild(node, tagName, _localNames);
             if (elem != null)
             {
-                List<XmlNode> items = XmlNames.ChildElements(elem, childName, _localNames);
+                List<XmlNode> items = childNames.ChildElements(elem, _localNames);
                 if (items.Count > 0)
                 {
                     this.Deserialize(items, rlValue, hierarchy, true);
@@ -260,9 +262,52 @@ namespace OutSystems.NssXmlRecords
             }
 
             // items without a wrapper; in Child mode not when they are the element of another attribute
-            if (config.RecordListMode(attName) == ERecordListMode.Child && shape.HasElement(childName, tagName, _localNames))
+            if (config.RecordListMode(attName) == ERecordListMode.Child
+                && (shape.HasElement(childNames.Name, tagName, _localNames)
+                    || (childNames.EntityName != null && shape.HasElement(childNames.EntityName, tagName, _localNames))))
                 return;
-            this.Deserialize(XmlNames.ChildElements(node, childName, _localNames), rlValue, hierarchy, true);
+            this.Deserialize(childNames.ChildElements(node, _localNames), rlValue, hierarchy, true);
+        }
+
+        // The names a record's element can have (see the table above LoadRecord)
+        private RecordNames Names(string recName, XmlSerializerAttributeConfig config)
+        {
+            RecordNames names = new RecordNames();
+            if (string.IsNullOrEmpty(config.EffectiveName))
+            {
+                names.Name = recName;
+                names.EntityName = _config.TypeMapper.EntityName(recName);
+            }
+            else
+                names.Name = config.EffectiveName;
+            return names;
+        }
+
+        private sealed class RecordNames
+        {
+            // the EffectiveName, or without one the record's name
+            public string Name;
+            // without an EffectiveName, the entity's name of an entity-typed record (Invoice for
+            // InvoiceEntityRecord); null for any other record
+            public string EntityName;
+
+            public bool Match(XmlNode node, bool localNames)
+            {
+                return XmlNames.Matches(node, Name, localNames)
+                    || (EntityName != null && XmlNames.Matches(node, EntityName, localNames));
+            }
+
+            // the child elements with one of the names, in document order
+            public List<XmlNode> ChildElements(XmlNode node, bool localNames)
+            {
+                List<XmlNode> elements = new List<XmlNode>();
+                for (XmlNode child = node.FirstChild; child != null; child = child.NextSibling)
+                {
+                    if (child.NodeType == XmlNodeType.Element && Match(child, localNames))
+                        elements.Add(child);
+                }
+                return elements;
+            }
         }
 
         private static bool IsBlank(string value, Type type)
