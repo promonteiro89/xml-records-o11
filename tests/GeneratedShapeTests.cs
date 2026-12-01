@@ -4,9 +4,10 @@
 //   wrapped in RC<Name>Record, and an entity-typed variable or list holds it bare (RL<Name>List);
 // - a Text List attribute is a BasicTypeList<string>, a list of a basic type, not a RecordList.
 // Expected values: the action descriptions (the element is named after the entity or structure) and the
-// backlog's agreed fixes for BUG-24 and BUG-26 (KI-60, KI-61, KI-80). C# 5.
+// backlog's agreed fixes for BUG-24 and BUG-26 (KI-60, KI-61, KI-80, KI-85 to KI-89). C# 5.
 
 using System;
+using System.Collections.Generic;
 using OutSystems.HubEdition.RuntimePlatform.Db;
 using OutSystems.NssXmlRecords;
 using XmlRecordsTestTypes;
@@ -19,6 +20,11 @@ public static class GeneratedShapeTests
         EntityVariableAndList();
         EntityInStructure();
         TextList();
+        OtherBasicLists();
+        EmptyBasicList();
+        BasicListEscaping();
+        BasicListRoundTrips();
+        BasicListAttributeName();
     }
 
     private static ENInvoiceEntityRecord Invoice(long id, string reference)
@@ -222,5 +228,213 @@ public static class GeneratedShapeTests
             failure == null && read.Length == 1 && read[0].ssSTTagged.ssTitle == "Doc" && read[0].ssSTTagged.ssTags.Length == 2
             && read[0].ssSTTagged.ssTags[0] == "alpha" && read[0].ssSTTagged.ssTags[1] == "beta",
             failure != null ? TestLog.Describe(failure) : read.Length == 1 ? "Tags length " + read[0].ssSTTagged.ssTags.Length : "records: " + read.Length);
+    }
+
+    private static RCTaggedRecord Tagged(params string[] tags)
+    {
+        RCTaggedRecord t = new RCTaggedRecord(null);
+        t.ssSTTagged.ssTitle = "Doc";
+        foreach (string tag in tags)
+            t.ssSTTagged.ssTags.Append(tag);
+        return t;
+    }
+
+    private static RCDefaultXmlConfigRecord Sequence(RCDefaultXmlConfigRecord defaults)
+    {
+        defaults.ssSTDefaultXmlConfig.ssRecordListMode = "S";
+        return defaults;
+    }
+
+    private static string Items(BasicTypeList<string> list)
+    {
+        List<string> shown = new List<string>();
+        for (int i = 0; i < list.Length; i++)
+            shown.Add(TestLog.Lit(list[i]));
+        return "[" + string.Join(", ", shown.ToArray()) + "]";
+    }
+
+    private static string Items(BasicTypeList<int> list)
+    {
+        List<string> shown = new List<string>();
+        for (int i = 0; i < list.Length; i++)
+            shown.Add(list[i].ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return "[" + string.Join(", ", shown.ToArray()) + "]";
+    }
+
+    private static string Items(BasicTypeList<decimal> list)
+    {
+        List<string> shown = new List<string>();
+        for (int i = 0; i < list.Length; i++)
+            shown.Add(list[i].ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return "[" + string.Join(", ", shown.ToArray()) + "]";
+    }
+
+    // Reads one Tagged record; the error, if any, or its Tags as [..]
+    private static string ReadTags(string xml, RLRecordXmlConfigRecordList config, RCDefaultXmlConfigRecord defaults)
+    {
+        RLTaggedRecordList read = new RLTaggedRecordList();
+        Exception failure = XR.Throws(delegate { XR.FromXml(xml, read, config, defaults); });
+        if (failure != null)
+            return TestLog.Describe(failure);
+        if (read.Length != 1)
+            return "records: " + read.Length;
+        return "Title " + TestLog.Lit(read[0].ssSTTagged.ssTitle) + " Tags " + Items(read[0].ssSTTagged.ssTags);
+    }
+
+    private static string ReadMeasured(string xml, RCDefaultXmlConfigRecord defaults)
+    {
+        RLMeasuredRecordList read = new RLMeasuredRecordList();
+        Exception failure = XR.Throws(delegate { XR.FromXml(xml, read, defaults); });
+        if (failure != null)
+            return TestLog.Describe(failure);
+        if (read.Length != 1)
+            return "records: " + read.Length;
+        return "Label " + TestLog.Lit(read[0].ssSTMeasured.ssLabel) + " Counts " + Items(read[0].ssSTMeasured.ssCounts)
+            + " Amounts " + Items(read[0].ssSTMeasured.ssAmounts);
+    }
+
+    // KI-85 (BUG-24): a list of any basic type, here an Integer List and a Decimal List. Each item is written
+    // with the text of its value (Decimal with TypeDecimalCulture) and read with the item type's conversion;
+    // a blank item keeps the item type's default (an empty Text, 0); a conversion error follows ShowXmlInLogs.
+    private static void OtherBasicLists()
+    {
+        RCMeasuredRecord m = new RCMeasuredRecord(null);
+        m.ssSTMeasured.ssLabel = "M";
+        m.ssSTMeasured.ssCounts.Append(3);
+        m.ssSTMeasured.ssCounts.Append(-7);
+        m.ssSTMeasured.ssAmounts.Append(1.5m);
+        m.ssSTMeasured.ssAmounts.Append(1234.25m);
+        TestLog.Eq("an Integer List and a Decimal List are written as their items (Child mode)",
+            "<Measured><Label>M</Label><Counts><Item>3</Item><Item>-7</Item></Counts><Amounts><Item>1.5</Item><Item>1234.25</Item></Amounts></Measured>",
+            XR.ToXml(m, TD.Compact()));
+        TestLog.Eq("an Integer List and a Decimal List in Sequence mode repeat their elements",
+            "<Measured><Label>M</Label><Counts>3</Counts><Counts>-7</Counts><Amounts>1.5</Amounts><Amounts>1234.25</Amounts></Measured>",
+            XR.ToXml(m, Sequence(TD.Compact())));
+        RCDefaultXmlConfigRecord german = TD.Compact();
+        german.ssSTDefaultXmlConfig.ssTypeDecimalCulture = "de-DE";
+        TestLog.Eq("the items of a Decimal List are written with TypeDecimalCulture (de-DE)",
+            "<Amounts><Item>1,5</Item><Item>1234,25</Item></Amounts>", "<Amounts>" + TD.Element(XR.ToXml(m, german), "Amounts") + "</Amounts>");
+
+        TestLog.Eq("an Integer List and a Decimal List are read from their items",
+            "Label \"M\" Counts [3, -7] Amounts [1.5, 1234.25]",
+            ReadMeasured("<Measured><Label>M</Label><Counts><Item>3</Item><Item> -7 </Item></Counts>"
+                + "<Amounts><Item>1.5</Item><Item>1,234.25</Item></Amounts></Measured>", XR.Defaults()));
+        TestLog.Eq("a blank item of an Integer List is read as 0",
+            "Label \"\" Counts [5, 0, 0] Amounts []",
+            ReadMeasured("<Measured><Counts><Item>5</Item><Item> </Item><Item/></Counts></Measured>", XR.Defaults()));
+        TestLog.Eq("a Text List item of only white space is kept, an empty one is empty",
+            "Title \"Doc\" Tags [\" \", \"\"]",
+            ReadTags("<Tagged><Title>Doc</Title><Tags><Item xml:space=\"preserve\"> </Item><Item/></Tags></Tagged>", XR.NoConfig(), XR.Defaults()));
+
+        string bad = "<Measured><Counts><Item>1</Item><Item>x9</Item></Counts></Measured>";
+        Exception hidden = XR.Throws(delegate { XR.FromXml(bad, new RLMeasuredRecordList(), XR.Defaults()); });
+        TestLog.Check("ShowXmlInLogs False: an Integer List item that isn't a number names the element, item and type, not the value",
+            hidden is ApplicationException && hidden.InnerException == null
+            && hidden.Message == "Unable to convert xml value to structure type. Element: Counts, item 2; Type: Integer - set the ShowXmlInLogs input to True for more details",
+            TestLog.Describe(hidden));
+        TestLog.Throws("ShowXmlInLogs True: an Integer List item that isn't a number names the item and its value",
+            XR.Throws(delegate { XR.FromXml(bad, new RLMeasuredRecordList(), XR.Defaults(), true); }),
+            typeof(ApplicationException), "Element: Counts, item 2; Value: x9");
+    }
+
+    // KI-86 (BUG-24): an empty list of a basic type was written as the list's .NET type name. It follows
+    // ExcludeIfNull like an empty record list: left out when True; when False, an empty element in Child
+    // mode and nothing in Sequence mode (no item to repeat).
+    private static void EmptyBasicList()
+    {
+        RCTaggedRecord empty = Tagged();
+        TestLog.Eq("an empty Text List with ExcludeIfNull False is an empty element (Child mode)",
+            "<Tagged><Title>Doc</Title><Tags></Tags></Tagged>", XR.ToXml(empty, TD.Compact()));
+        TestLog.Eq("an empty Text List with ExcludeIfNull False writes nothing in Sequence mode",
+            "<Tagged><Title>Doc</Title></Tagged>", XR.ToXml(empty, Sequence(TD.Compact())));
+
+        RCAttributeXmlConfigRecord keep = XR.Attr("Tags");
+        keep.ssSTAttributeXmlConfig.ssExcludeIfNull = false;
+        TestLog.Eq("an empty Text List with attribute ExcludeIfNull False keeps its element (platform defaults)",
+            XR.Lines("<Tagged>", "  <Title>Doc</Title>", "  <Tags />", "</Tagged>"),
+            XR.ToXml(empty, XR.Config(XR.Record("Tagged", null, null, keep)), XR.Defaults()));
+        TestLog.Eq("an empty Text List with attribute ExcludeIfNull True is left out (DefaultConfig ExcludeIfNull False)",
+            "<Tagged><Title>Doc</Title></Tagged>",
+            XR.ToXml(empty, XR.Config(XR.Record("Tagged", null, null, XR.Attr("Tags"))), TD.Compact()));
+
+        // reading an empty element: no item (unregistered: the published DLL skips the blank element too)
+        TestLog.Eq("an empty Text List element is read as an empty list",
+            "Title \"Doc\" Tags []", ReadTags("<Tagged><Title>Doc</Title><Tags/></Tagged>", XR.NoConfig(), XR.Defaults()));
+    }
+
+    // KI-87 (BUG-24): each item is escaped like any value; a character XML can't hold is an error naming
+    // the item.
+    private static void BasicListEscaping()
+    {
+        RCTaggedRecord t = Tagged("a<b & c", "\"q\" 'a'", "x\r\ny");
+        TestLog.Eq("Text List items are escaped (ExcludeIfNull False)",
+            "<Tagged><Title>Doc</Title><Tags><Item>a&lt;b &amp; c</Item><Item>&quot;q&quot; &apos;a&apos;</Item><Item>x&#13;\ny</Item></Tags></Tagged>",
+            XR.ToXml(t, TD.Compact()));
+        TestLog.Eq("Text List items are escaped in Sequence mode (ExcludeIfNull False)",
+            "<Tagged><Title>Doc</Title><Tags>a&lt;b &amp; c</Tags><Tags>&quot;q&quot; &apos;a&apos;</Tags><Tags>x&#13;\ny</Tags></Tagged>",
+            XR.ToXml(t, Sequence(TD.Compact())));
+        TestLog.Eq("Text List items are escaped (platform defaults)",
+            XR.Lines("<Tagged>", "  <Title>Doc</Title>", "  <Tags>", "    <Item>a&lt;b &amp; c</Item>", "    <Item>\"q\" 'a'</Item>", "  </Tags>", "</Tagged>"),
+            XR.ToXml(Tagged("a<b & c", "\"q\" 'a'"), XR.Defaults()));
+        TestLog.Throws("a Text List item with a character XML can't hold: ApplicationException naming the item",
+            XR.Throws(delegate { XR.ToXml(Tagged("ok", "bad\u0001"), TD.Compact()); }),
+            typeof(ApplicationException), "Item 2 of attribute 'Tags' of record 'Tagged' has the character U+0001");
+        TestLog.Eq("Text List items with special characters are read back (ExcludeIfNull False)",
+            "Title \"Doc\" Tags [\"a<b & c\", \"\\\"q\\\" 'a'\", \"x\\r\\ny\"]",
+            ReadTags(XR.ToXml(t, TD.Compact()), XR.NoConfig(), XR.Defaults()));
+    }
+
+    // KI-88 (BUG-24): what is written is read back, in both modes. Child mode takes every child element of
+    // the attribute's element, whatever its name; Sequence mode every element with the attribute's name.
+    private static void BasicListRoundTrips()
+    {
+        RCTaggedRecord t = Tagged("alpha", "", " b ", "a<b");
+        TestLog.Eq("round trip of a Text List, Child mode, platform defaults",
+            "Title \"Doc\" Tags [\"alpha\", \"\", \" b \", \"a<b\"]", ReadTags(XR.ToXml(t, XR.Defaults()), XR.NoConfig(), XR.Defaults()));
+        TestLog.Eq("round trip of a Text List, Sequence mode, platform defaults",
+            "Title \"Doc\" Tags [\"alpha\", \"\", \" b \", \"a<b\"]", ReadTags(XR.ToXml(t, Sequence(XR.Defaults())), XR.NoConfig(), Sequence(XR.Defaults())));
+        TestLog.Eq("round trip of a Text List, Sequence mode, ExcludeIfNull False",
+            "Title \"Doc\" Tags [\"alpha\", \"\", \" b \", \"a<b\"]", ReadTags(XR.ToXml(t, Sequence(TD.Compact())), XR.NoConfig(), Sequence(XR.Defaults())));
+
+        RCMeasuredRecord m = new RCMeasuredRecord(null);
+        m.ssSTMeasured.ssLabel = "M";
+        m.ssSTMeasured.ssCounts.Append(0);
+        m.ssSTMeasured.ssCounts.Append(int.MinValue);
+        m.ssSTMeasured.ssAmounts.Append(-0.001m);
+        m.ssSTMeasured.ssAmounts.Append(79228162514264337593543950335m);
+        string expected = "Label \"M\" Counts [0, -2147483648] Amounts [-0.001, 79228162514264337593543950335]";
+        TestLog.Eq("round trip of an Integer List and a Decimal List, Child mode, platform defaults",
+            expected, ReadMeasured(XR.ToXml(m, XR.Defaults()), XR.Defaults()));
+        TestLog.Eq("round trip of an Integer List and a Decimal List, Sequence mode, platform defaults",
+            expected, ReadMeasured(XR.ToXml(m, Sequence(XR.Defaults())), Sequence(XR.Defaults())));
+
+        TestLog.Eq("Child mode: a Text List takes every child element of its element, whatever its name",
+            "Title \"Doc\" Tags [\"a\", \"b\", \"c\"]",
+            ReadTags("<Tagged><Title>Doc</Title><Tags><Item>a</Item><!-- c --><Value>b</Value><p:Tag xmlns:p=\"urn:p\">c</p:Tag></Tags></Tagged>", XR.NoConfig(), XR.Defaults()));
+        TestLog.Eq("Sequence mode: a Text List takes the repeated elements around the record's other attributes",
+            "Title \"Doc\" Tags [\"a\", \"b\"]",
+            ReadTags("<Tagged><Tags>a</Tags><Title>Doc</Title><Tags>b</Tags></Tagged>", XR.NoConfig(), Sequence(XR.Defaults())));
+    }
+
+    // KI-89 (BUG-24): AttributeName renames the list's element (Child mode) or the repeated element
+    // (Sequence mode), when writing and reading; the Child-mode items stay <Item>.
+    private static void BasicListAttributeName()
+    {
+        RLRecordXmlConfigRecordList labels = XR.Config(XR.Record("Tagged", null, null, XR.Attr("Tags", "Labels")));
+        RCAttributeXmlConfigRecord sequenceAttr = XR.Attr("Tags", "Label");
+        sequenceAttr.ssSTAttributeXmlConfig.ssRecordListMode = "S";
+        RLRecordXmlConfigRecordList label = XR.Config(XR.Record("Tagged", null, null, sequenceAttr));
+        RCTaggedRecord t = Tagged("alpha", "beta");
+
+        string child = XR.ToXml(t, labels, TD.Compact());
+        TestLog.Eq("AttributeName renames a Text List's element (Child mode)",
+            "<Tagged><Title>Doc</Title><Labels><Item>alpha</Item><Item>beta</Item></Labels></Tagged>", child);
+        string sequence = XR.ToXml(t, label, TD.Compact());
+        TestLog.Eq("AttributeName renames a Text List's repeated element (attribute RecordListMode S)",
+            "<Tagged><Title>Doc</Title><Label>alpha</Label><Label>beta</Label></Tagged>", sequence);
+        TestLog.Eq("AttributeName: a Text List is read from its renamed element (Child mode)",
+            "Title \"Doc\" Tags [\"alpha\", \"beta\"]", ReadTags(child, labels, XR.Defaults()));
+        TestLog.Eq("AttributeName: a Text List is read from its renamed repeated element (attribute RecordListMode S)",
+            "Title \"Doc\" Tags [\"alpha\", \"beta\"]", ReadTags(sequence, label, XR.Defaults()));
     }
 }

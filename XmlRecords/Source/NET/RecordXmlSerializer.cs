@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
@@ -96,7 +97,7 @@ namespace OutSystems.NssXmlRecords
 
         // ------------------------------------------------------------------ records
 
-        private enum Shape { Element, XmlAttribute, Content, Record, RecordList }
+        private enum Shape { Element, XmlAttribute, Content, Record, RecordList, BasicList }
 
         /// <summary>An attribute of a record's structure and how it is written.</summary>
         private struct Field
@@ -151,8 +152,9 @@ namespace OutSystems.NssXmlRecords
                     f.Shape = Shape.RecordList;
                 else if (curField.FieldType.GetInterface("IRecord") != null)
                     f.Shape = Shape.Record;
-                // A list of a basic type (BasicTypeList, BUG-24) is not a RecordList: it is written here
-                // as a basic value, with the text TypeMapper.ValueText gives it.
+                // a list of a basic type (a Text List: BasicTypeList, not a RecordList), item by item (BUG-24)
+                else if (TypeMapper.BasicListItemType(curField.FieldType) != null)
+                    f.Shape = Shape.BasicList;
                 else if (!string.IsNullOrEmpty(contentPrefix) && f.Tag.StartsWith(contentPrefix, StringComparison.Ordinal))
                     f.Shape = Shape.Content;
                 else if (!string.IsNullOrEmpty(attributePrefix) && f.Tag.StartsWith(attributePrefix, StringComparison.Ordinal))
@@ -321,9 +323,62 @@ namespace OutSystems.NssXmlRecords
                             _out.EndElement(exclude);
                         break;
                     }
+
+                    case Shape.BasicList:
+                        WriteBasicList(r, f);
+                        break;
                 }
             }
         }
+
+        /// <summary>
+        /// A list of a basic type (a Text List). RecordListMode Child: an &lt;Item&gt; element per item inside
+        /// the attribute's element; Sequence: the attribute's element once per item. Each item is written
+        /// with its value's text, also when it is empty. An empty list is left out like an empty record
+        /// list: when its ExcludeIfNull is True.
+        /// </summary>
+        private void WriteBasicList(OpenRecord r, Field f)
+        {
+            IOSList list = f.Info.GetValue(r.Structure) as IOSList;
+            bool empty = list == null || list.Empty;
+            bool exclude = r.Config.ExcludeIfNull(f.Name);
+            if (empty && exclude)
+                return;
+
+            CheckName(f.Tag, "the element of attribute '" + f.Name + "' of record '" + r.Name + "' (its AttributeName in XmlConfig)");
+            bool wrapper = r.Config.RecordListMode(f.Name) == ERecordListMode.Child;
+            if (wrapper)
+                _out.StartElement(f.Tag, null);
+
+            if (!empty)
+            {
+                IEnumerator items = list;
+                items.Reset();
+                list.StartIteration();
+                try
+                {
+                    int index = 0;
+                    while (!list.Eof)
+                    {
+                        index++;
+                        string text = _mapper.ValueText(items.Current);
+                        CheckCharacters(text, "Item " + index.ToString(CultureInfo.InvariantCulture) + " of attribute '" + f.Name + "' of record '" + r.Name + "'");
+                        _out.ValueElement(wrapper ? ItemElement : f.Tag, text);
+                        list.Advance();
+                    }
+                }
+                finally
+                {
+                    list.EndIteration();
+                }
+            }
+
+            if (wrapper)
+                _out.EndElement(exclude);
+        }
+
+        /// <summary>The element of an item of a basic-type list in RecordListMode Child.</summary>
+        internal const string ItemElement = "Item";
 
         // ------------------------------------------------------------------ values
 
