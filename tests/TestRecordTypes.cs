@@ -1078,6 +1078,263 @@ namespace XmlRecordsTestTypes {
 	} // STOrderStructure
 
 	/// <summary>
+	/// Structure <code>STKitStructure</code> that represents the Service Studio structure
+	///  <code>Kit</code> <p> Description: An order whose XML attribute (Attr_Id) is declared after its nested record and list.</p>
+	/// </summary>
+	[Serializable()]
+	public partial struct STKitStructure: ISerializable, ITypedRecord<STKitStructure>, ISimpleRecord {
+		internal static readonly GlobalObjectKey IdAttr_Id = GlobalObjectKey.Parse("kItFp2zdWe3cgPrRVvVkyw*Lj2ZaaxpaFIKa24H7DNCHg");
+		internal static readonly GlobalObjectKey IdNumber = GlobalObjectKey.Parse("kItFp2zdWe3cgPrRVvVkyw*hA0r_3u4qNxDkURAOK69eg");
+		internal static readonly GlobalObjectKey IdCustomer = GlobalObjectKey.Parse("kItFp2zdWe3cgPrRVvVkyw*X4BiCLgyR2n8HB2BeVt6hQ");
+		internal static readonly GlobalObjectKey IdLines = GlobalObjectKey.Parse("kItFp2zdWe3cgPrRVvVkyw*NZJHYKM6+bY1cwTL3q6MKw");
+
+		public static void EnsureInitialized() {}
+		[System.Xml.Serialization.XmlElement("Number")]
+		public string ssNumber;
+
+		[System.Xml.Serialization.XmlElement("Customer")]
+		public RCCustomerRecord ssCustomer;
+
+		[System.Xml.Serialization.XmlElement("Lines")]
+		public RLOrderLineRecordList ssLines;
+
+		[System.Xml.Serialization.XmlElement("Attr_Id")]
+		public long ssAttr_Id;
+
+
+		public BitArray OptimizedAttributes;
+
+		public STKitStructure(params string[] dummy) {
+			OptimizedAttributes = null;
+			ssAttr_Id = 0L;
+			ssNumber = "";
+			ssCustomer = new RCCustomerRecord(null);
+			ssLines = new RLOrderLineRecordList();
+		}
+
+		public BitArray[] GetDefaultOptimizedValues() {
+			BitArray[] all = new BitArray[1];
+			all[0] = null;
+			return all;
+		}
+
+		public BitArray[] AllOptimizedAttributes {
+			set {
+				if (value == null) {
+				} else {
+					ssCustomer.OptimizedAttributes = value[0];
+				}
+			}
+			get {
+				BitArray[] all = new BitArray[1];
+				all[0] = null;
+				return all;
+			}
+		}
+
+		/// <summary>
+		/// Read a record from database
+		/// </summary>
+		/// <param name="r"> Data base reader</param>
+		/// <param name="index"> index</param>
+		public void Read(IDataReader r, ref int index) {
+			ssAttr_Id = r.ReadLongInteger(index++, "Kit.Attr_Id", 0L);
+			ssNumber = r.ReadText(index++, "Kit.Number", "");
+		}
+		/// <summary>
+		/// Read from database
+		/// </summary>
+		/// <param name="r"> Data reader</param>
+		public void ReadDB(IDataReader r) {
+			int index = 0;
+			Read(r, ref index);
+		}
+
+		/// <summary>
+		/// Read from record
+		/// </summary>
+		/// <param name="r"> Record</param>
+		public void ReadIM(STKitStructure r) {
+			this = r;
+		}
+
+
+		public static bool operator == (STKitStructure a, STKitStructure b) {
+			if (a.ssAttr_Id != b.ssAttr_Id) return false;
+			if (a.ssNumber != b.ssNumber) return false;
+			if (a.ssCustomer != b.ssCustomer) return false;
+			if (a.ssLines != b.ssLines) return false;
+			return true;
+		}
+
+		public static bool operator != (STKitStructure a, STKitStructure b) {
+			return !(a==b);
+		}
+
+		public override bool Equals(object o) {
+			if (o.GetType() != typeof(STKitStructure)) return false;
+			return (this == (STKitStructure) o);
+		}
+
+		public override int GetHashCode() {
+			try {
+				return base.GetHashCode()
+				^ ssAttr_Id.GetHashCode()
+				^ ssNumber.GetHashCode()
+				^ ssCustomer.GetHashCode()
+				^ ssLines.GetHashCode()
+				;
+			} catch {
+				return base.GetHashCode();
+			}
+		}
+
+		public void GetObjectData(SerializationInfo info, StreamingContext context) {
+			Type objInfo = this.GetType();
+			FieldInfo[] fields;
+			fields = objInfo.GetFields(BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			for (int i = 0; i < fields.Length; i++)
+			if (fields[i] .FieldType.IsSerializable)
+			info.AddValue(fields[i] .Name, fields[i] .GetValue(this));
+		}
+
+		public STKitStructure(SerializationInfo info, StreamingContext context) {
+			OptimizedAttributes = null;
+			ssAttr_Id = 0L;
+			ssNumber = "";
+			ssCustomer = new RCCustomerRecord(null);
+			ssLines = new RLOrderLineRecordList();
+			Type objInfo = this.GetType();
+			FieldInfo fieldInfo = null;
+			fieldInfo = objInfo.GetField("ssAttr_Id", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			if (fieldInfo == null) {
+				throw new Exception("The field named 'ssAttr_Id' was not found.");
+			}
+			if (fieldInfo.FieldType.IsSerializable) {
+				ssAttr_Id = (long) info.GetValue(fieldInfo.Name, fieldInfo.FieldType);
+			}
+			fieldInfo = objInfo.GetField("ssNumber", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			if (fieldInfo == null) {
+				throw new Exception("The field named 'ssNumber' was not found.");
+			}
+			if (fieldInfo.FieldType.IsSerializable) {
+				ssNumber = (string) info.GetValue(fieldInfo.Name, fieldInfo.FieldType);
+			}
+			fieldInfo = objInfo.GetField("ssCustomer", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			if (fieldInfo == null) {
+				throw new Exception("The field named 'ssCustomer' was not found.");
+			}
+			if (fieldInfo.FieldType.IsSerializable) {
+				ssCustomer = (RCCustomerRecord) info.GetValue(fieldInfo.Name, fieldInfo.FieldType);
+			}
+			fieldInfo = objInfo.GetField("ssLines", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			if (fieldInfo == null) {
+				throw new Exception("The field named 'ssLines' was not found.");
+			}
+			if (fieldInfo.FieldType.IsSerializable) {
+				ssLines = (RLOrderLineRecordList) info.GetValue(fieldInfo.Name, fieldInfo.FieldType);
+			}
+		}
+
+		public void RecursiveReset() {
+			ssCustomer.RecursiveReset();
+			ssLines.RecursiveReset();
+		}
+
+		public void InternalRecursiveSave() {
+			ssCustomer.InternalRecursiveSave();
+			ssLines.InternalRecursiveSave();
+		}
+
+
+		public STKitStructure Duplicate() {
+			STKitStructure t;
+			t.ssAttr_Id = this.ssAttr_Id;
+			t.ssNumber = this.ssNumber;
+			t.ssCustomer = (RCCustomerRecord) this.ssCustomer.Duplicate();
+			t.ssLines = (RLOrderLineRecordList) this.ssLines.Duplicate();
+			t.OptimizedAttributes = null;
+			return t;
+		}
+
+		IRecord IRecord.Duplicate() {
+			return Duplicate();
+		}
+
+		public void ToXml(Object parent, System.Xml.XmlElement baseElem, String fieldName, int detailLevel) {
+			System.Xml.XmlElement recordElem = VarValue.AppendChild(baseElem, "Structure");
+			if (fieldName != null) {
+				VarValue.AppendAttribute(recordElem, "debug.field", fieldName);
+				fieldName = fieldName.ToLowerInvariant();
+			}
+			if (detailLevel > 0) {
+				if (!VarValue.FieldIsOptimized(parent, fieldName + ".Attr_Id")) VarValue.AppendAttribute(recordElem, "Attr_Id", ssAttr_Id, detailLevel, TypeKind.LongInteger); else VarValue.AppendOptimizedAttribute(recordElem, "Attr_Id");
+				if (!VarValue.FieldIsOptimized(parent, fieldName + ".Number")) VarValue.AppendAttribute(recordElem, "Number", ssNumber, detailLevel, TypeKind.Text); else VarValue.AppendOptimizedAttribute(recordElem, "Number");
+				ssCustomer.ToXml(this, recordElem, "Customer", detailLevel - 1);
+				ssLines.ToXml(this, recordElem, "Lines", detailLevel - 1);
+			} else {
+				VarValue.AppendDeferredEvaluationElement(recordElem);
+			}
+		}
+
+		public void EvaluateFields(VarValue variable, Object parent, String baseName, String fields) {
+			String head = VarValue.GetHead(fields);
+			String tail = VarValue.GetTail(fields);
+			variable.Found = false;
+			if (head == "attr_id") {
+				if (!VarValue.FieldIsOptimized(parent, baseName + ".Attr_Id")) variable.Value = ssAttr_Id; else variable.Optimized = true;
+			} else if (head == "number") {
+				if (!VarValue.FieldIsOptimized(parent, baseName + ".Number")) variable.Value = ssNumber; else variable.Optimized = true;
+			} else if (head == "customer") {
+				if (!VarValue.FieldIsOptimized(parent, baseName + ".Customer")) variable.Value = ssCustomer; else variable.Optimized = true;
+				variable.SetFieldName("customer");
+			} else if (head == "lines") {
+				if (!VarValue.FieldIsOptimized(parent, baseName + ".Lines")) variable.Value = ssLines; else variable.Optimized = true;
+				variable.SetFieldName("lines");
+			}
+			if (variable.Found && tail != null) variable.EvaluateFields(this, head, tail);
+		}
+
+		public bool ChangedAttributeGet(GlobalObjectKey key) {
+			throw new Exception("Method not Supported");
+		}
+
+		public bool OptimizedAttributeGet(GlobalObjectKey key) {
+			throw new Exception("Method not Supported");
+		}
+
+		public object AttributeGet(GlobalObjectKey key) {
+			if (key == IdAttr_Id) {
+				return ssAttr_Id;
+			} else if (key == IdNumber) {
+				return ssNumber;
+			} else if (key == IdCustomer) {
+				return ssCustomer;
+			} else if (key == IdLines) {
+				return ssLines;
+			} else {
+				throw new Exception("Invalid key");
+			}
+		}
+		public void FillFromOther(IRecord other) {
+			if (other == null) return;
+			ssAttr_Id = (long) other.AttributeGet(IdAttr_Id);
+			ssNumber = (string) other.AttributeGet(IdNumber);
+			ssCustomer.FillFromOther((IRecord) other.AttributeGet(IdCustomer));
+			ssLines = new RLOrderLineRecordList();
+			ssLines.FillFromOther((IOSList) other.AttributeGet(IdLines));
+		}
+		public bool IsDefault() {
+			STKitStructure defaultStruct = new STKitStructure(null);
+			if (this.ssAttr_Id != defaultStruct.ssAttr_Id) return false;
+			if (this.ssNumber != defaultStruct.ssNumber) return false;
+			if (this.ssCustomer != defaultStruct.ssCustomer) return false;
+			if (this.ssLines != null && this.ssLines.Length != 0) return false;
+			return true;
+		}
+	} // STKitStructure
+
+	/// <summary>
 	/// Structure <code>STNoteStructure</code> that represents the Service Studio structure
 	///  <code>Note</code> <p> Description: An element with an attribute (Attr_ prefix) and text content (Cont_ prefix).</p>
 	/// </summary>
@@ -2833,6 +3090,197 @@ namespace XmlRecordsTestTypes {
 	} // RCOrderRecord
 
 	/// <summary>
+	/// Structure <code>RCKitRecord</code>
+	/// </summary>
+	[Serializable()]
+	public partial struct RCKitRecord: ISerializable, ITypedRecord<RCKitRecord> {
+		internal static readonly GlobalObjectKey IdKit = GlobalObjectKey.Parse("kItn+SVFyflTkf74Qg0FUw*SgDm9gPRnAPCGf3TIIqHVg");
+
+		public static void EnsureInitialized() {}
+		[System.Xml.Serialization.XmlElement("Kit")]
+		public STKitStructure ssSTKit;
+
+
+		public static implicit operator STKitStructure(RCKitRecord r) {
+			return r.ssSTKit;
+		}
+
+		public static implicit operator RCKitRecord(STKitStructure r) {
+			RCKitRecord res = new RCKitRecord(null);
+			res.ssSTKit = r;
+			return res;
+		}
+
+		public BitArray OptimizedAttributes;
+
+		public RCKitRecord(params string[] dummy) {
+			OptimizedAttributes = null;
+			ssSTKit = new STKitStructure(null);
+		}
+
+		public BitArray[] GetDefaultOptimizedValues() {
+			BitArray[] all = new BitArray[1];
+			all[0] = null;
+			return all;
+		}
+
+		public BitArray[] AllOptimizedAttributes {
+			set {
+				if (value == null) {
+				} else {
+					ssSTKit.OptimizedAttributes = value[0];
+				}
+			}
+			get {
+				BitArray[] all = new BitArray[1];
+				all[0] = null;
+				return all;
+			}
+		}
+
+		/// <summary>
+		/// Read a record from database
+		/// </summary>
+		/// <param name="r"> Data base reader</param>
+		/// <param name="index"> index</param>
+		public void Read(IDataReader r, ref int index) {
+			ssSTKit.Read(r, ref index);
+		}
+		/// <summary>
+		/// Read from database
+		/// </summary>
+		/// <param name="r"> Data reader</param>
+		public void ReadDB(IDataReader r) {
+			int index = 0;
+			Read(r, ref index);
+		}
+
+		/// <summary>
+		/// Read from record
+		/// </summary>
+		/// <param name="r"> Record</param>
+		public void ReadIM(RCKitRecord r) {
+			this = r;
+		}
+
+
+		public static bool operator == (RCKitRecord a, RCKitRecord b) {
+			if (a.ssSTKit != b.ssSTKit) return false;
+			return true;
+		}
+
+		public static bool operator != (RCKitRecord a, RCKitRecord b) {
+			return !(a==b);
+		}
+
+		public override bool Equals(object o) {
+			if (o.GetType() != typeof(RCKitRecord)) return false;
+			return (this == (RCKitRecord) o);
+		}
+
+		public override int GetHashCode() {
+			try {
+				return base.GetHashCode()
+				^ ssSTKit.GetHashCode()
+				;
+			} catch {
+				return base.GetHashCode();
+			}
+		}
+
+		public void GetObjectData(SerializationInfo info, StreamingContext context) {
+			Type objInfo = this.GetType();
+			FieldInfo[] fields;
+			fields = objInfo.GetFields(BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			for (int i = 0; i < fields.Length; i++)
+			if (fields[i] .FieldType.IsSerializable)
+			info.AddValue(fields[i] .Name, fields[i] .GetValue(this));
+		}
+
+		public RCKitRecord(SerializationInfo info, StreamingContext context) {
+			OptimizedAttributes = null;
+			ssSTKit = new STKitStructure(null);
+			Type objInfo = this.GetType();
+			FieldInfo fieldInfo = null;
+			fieldInfo = objInfo.GetField("ssSTKit", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			if (fieldInfo == null) {
+				throw new Exception("The field named 'ssSTKit' was not found.");
+			}
+			if (fieldInfo.FieldType.IsSerializable) {
+				ssSTKit = (STKitStructure) info.GetValue(fieldInfo.Name, fieldInfo.FieldType);
+			}
+		}
+
+		public void RecursiveReset() {
+			ssSTKit.RecursiveReset();
+		}
+
+		public void InternalRecursiveSave() {
+			ssSTKit.InternalRecursiveSave();
+		}
+
+
+		public RCKitRecord Duplicate() {
+			RCKitRecord t;
+			t.ssSTKit = (STKitStructure) this.ssSTKit.Duplicate();
+			t.OptimizedAttributes = null;
+			return t;
+		}
+
+		IRecord IRecord.Duplicate() {
+			return Duplicate();
+		}
+
+		public void ToXml(Object parent, System.Xml.XmlElement baseElem, String fieldName, int detailLevel) {
+			System.Xml.XmlElement recordElem = VarValue.AppendChild(baseElem, "Record");
+			if (fieldName != null) {
+				VarValue.AppendAttribute(recordElem, "debug.field", fieldName);
+			}
+			if (detailLevel > 0) {
+				ssSTKit.ToXml(this, recordElem, "Kit", detailLevel - 1);
+			} else {
+				VarValue.AppendDeferredEvaluationElement(recordElem);
+			}
+		}
+
+		public void EvaluateFields(VarValue variable, Object parent, String baseName, String fields) {
+			String head = VarValue.GetHead(fields);
+			String tail = VarValue.GetTail(fields);
+			variable.Found = false;
+			if (head == "order") {
+				if (!VarValue.FieldIsOptimized(parent, baseName + ".Kit")) variable.Value = ssSTKit; else variable.Optimized = true;
+				variable.SetFieldName("order");
+			}
+			if (variable.Found && tail != null) variable.EvaluateFields(this, head, tail);
+		}
+
+		public bool ChangedAttributeGet(GlobalObjectKey key) {
+			throw new Exception("Method not Supported");
+		}
+
+		public bool OptimizedAttributeGet(GlobalObjectKey key) {
+			throw new Exception("Method not Supported");
+		}
+
+		public object AttributeGet(GlobalObjectKey key) {
+			if (key == IdKit) {
+				return ssSTKit;
+			} else {
+				throw new Exception("Invalid key");
+			}
+		}
+		public void FillFromOther(IRecord other) {
+			if (other == null) return;
+			ssSTKit.FillFromOther((IRecord) other.AttributeGet(IdKit));
+		}
+		public bool IsDefault() {
+			RCKitRecord defaultStruct = new RCKitRecord(null);
+			if (this.ssSTKit != defaultStruct.ssSTKit) return false;
+			return true;
+		}
+	} // RCKitRecord
+
+	/// <summary>
 	/// Structure <code>RCNoteRecord</code>
 	/// </summary>
 	[Serializable()]
@@ -4333,6 +4781,90 @@ namespace XmlRecordsTestTypes {
 
 
 	} // RLOrderRecordList
+
+	/// <summary>
+	/// RecordList type <code>RLKitRecordList</code> that represents a record list of
+	///  <code>Kit</code>
+	/// </summary>
+	[Serializable()]
+	public partial class RLKitRecordList: GenericRecordList<RCKitRecord>, IEnumerable, IEnumerator, ISerializable {
+		public static void EnsureInitialized() {}
+
+		protected override RCKitRecord GetElementDefaultValue() {
+			return new RCKitRecord("");
+		}
+
+		public T[] ToArray<T>(Func<RCKitRecord, T> converter) {
+			return ToArray(this, converter);
+		}
+
+		public static T[] ToArray<T>(RLKitRecordList recordlist, Func<RCKitRecord, T> converter) {
+			return InnerToArray(recordlist, converter);
+		}
+		public static implicit operator RLKitRecordList(RCKitRecord[] array) {
+			RLKitRecordList result = new RLKitRecordList();
+			result.InnerFromArray(array);
+			return result;
+		}
+
+		public static RLKitRecordList ToList<T>(T[] array, Func <T, RCKitRecord> converter) {
+			RLKitRecordList result = new RLKitRecordList();
+			result.InnerFromArray(array, converter);
+			return result;
+		}
+
+		public static RLKitRecordList FromRestList<T>(RestList<T> restList, Func <T, RCKitRecord> converter) {
+			RLKitRecordList result = new RLKitRecordList();
+			result.InnerFromRestList(restList, converter);
+			return result;
+		}
+		/// <summary>
+		/// Default Constructor
+		/// </summary>
+		public RLKitRecordList(): base() {
+		}
+
+		/// <summary>
+		/// Constructor with transaction parameter
+		/// </summary>
+		/// <param name="trans"> IDbTransaction Parameter</param>
+		[Obsolete("Use the Default Constructor and set the Transaction afterwards.")]
+		public RLKitRecordList(IDbTransaction trans): base(trans) {
+		}
+
+		/// <summary>
+		/// Constructor with transaction parameter and alternate read method
+		/// </summary>
+		/// <param name="trans"> IDbTransaction Parameter</param>
+		/// <param name="alternateReadDBMethod"> Alternate Read Method</param>
+		[Obsolete("Use the Default Constructor and set the Transaction afterwards.")]
+		public RLKitRecordList(IDbTransaction trans, ReadDBMethodDelegate alternateReadDBMethod): this(trans) {
+			this.alternateReadDBMethod = alternateReadDBMethod;
+		}
+
+		/// <summary>
+		/// Constructor declaration for serialization
+		/// </summary>
+		/// <param name="info"> SerializationInfo</param>
+		/// <param name="context"> StreamingContext</param>
+		public RLKitRecordList(SerializationInfo info, StreamingContext context): base(info, context) {
+		}
+
+		public override BitArray[] GetDefaultOptimizedValues() {
+			BitArray[] def = new BitArray[1];
+			def[0] = null;
+			return def;
+		}
+		/// <summary>
+		/// Create as new list
+		/// </summary>
+		/// <returns>The new record list</returns>
+		protected override OSList<RCKitRecord> NewList() {
+			return new RLKitRecordList();
+		}
+
+
+	} // RLKitRecordList
 
 	/// <summary>
 	/// RecordList type <code>RLNoteRecordList</code> that represents a record list of

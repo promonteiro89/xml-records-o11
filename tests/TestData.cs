@@ -37,6 +37,20 @@ public static class TD
         return o;
     }
 
+    /// <summary>Kit 7 "N1", customer C9 Ann, lines P and Q: Order's values, with the XML attribute Id
+    /// declared after the nested record and list.</summary>
+    public static RCKitRecord Kit()
+    {
+        RCKitRecord k = new RCKitRecord(null);
+        k.ssSTKit.ssAttr_Id = 7;
+        k.ssSTKit.ssNumber = "N1";
+        k.ssSTKit.ssCustomer.ssSTCustomer.ssAttr_Code = "C9";
+        k.ssSTKit.ssCustomer.ssSTCustomer.ssName = "Ann";
+        k.ssSTKit.ssLines.Append(Line("P", 2, 3.5M));
+        k.ssSTKit.ssLines.Append(Line("Q", 2, 3.5M));
+        return k;
+    }
+
     public static RCOrderLineRecord Line(string product, int quantity, decimal price)
     {
         RCOrderLineRecord l = new RCOrderLineRecord(null);

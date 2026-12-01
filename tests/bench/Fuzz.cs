@@ -377,7 +377,7 @@ public static class Fuzz
 
         // what the call left behind in the objects passed in (iteration state of every list)
         string state = Dumper.Hash(Dumper.Dump(input) + "|" + Dumper.Dump(config)).Substring(0, 12);
-        return what + "\t" + outcome + "\tstate " + state + (verbose ? "\t" + Dumper.Dump(input) : "");
+        return what + "\t" + outcome + "\tstate " + state + (verbose ? "\t" + Dumper.Dump(input) + "\t" + Dumper.Dump(config) + "\t" + Dumper.Dump(defaults) : "");
     }
 
     private static string Show(Exception ex)
@@ -589,6 +589,8 @@ public static class Fuzz
     private static string CallPrivate(string method, string argument)
     {
         MethodInfo m = typeof(CssXmlRecords).GetMethod(method, BindingFlags.NonPublic | BindingFlags.Static);
+        // 2.1 writes without the ExcludeIfNull clean-up (ClearXmlEmptyElements)
+        if (m == null) return "NONE " + method + " is not in this build";
         try { return "OK " + Dumper.Literal((string)m.Invoke(null, new object[] { argument })); }
         catch (TargetInvocationException ex) { return Show(ex.InnerException); }
     }

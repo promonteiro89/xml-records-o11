@@ -73,7 +73,7 @@ before opening a pull request and paste the two totals lines into its descriptio
 sample records and readers; `TestRecordTypes.cs` test-only record types written like Integration
 Studio's generated code (an `ISimpleRecord` structure with `ss` fields, an `RC...Record` wrapper with an
 `ssST...`/`ssEN...` field, an `RL...RecordList`, `OptimizedAttributes`, `Duplicate`, the `string[]`
-constructor): AllTypes, Customer, OrderLine, Order (nested record and list, `Attr_Id`), Note (`Attr_` and
+constructor): AllTypes, Customer, OrderLine, Order (nested record and list, `Attr_Id`), Kit (Order's attributes with `Attr_Id` declared last), Note (`Attr_` and
 `Cont_`), Level1-3, the entity Product and OrderCustomer (a record with two structures); Part and Assembly,
 Address and Person, Shop and MixedNote for the read-path checks. Product has public fields, which Service
 Studio doesn't generate; the entity Invoice is in the generated shape (`ENInvoiceEntityRecord` with private

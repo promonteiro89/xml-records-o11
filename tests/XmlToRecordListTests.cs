@@ -18,6 +18,7 @@ public static class XmlToRecordListTests
         LocalNames();
         ErrorMessages();
         RoundTrips();
+        WrittenValuesRoundTrip();
     }
 
     private static void BasicTypes()
@@ -404,6 +405,46 @@ public static class XmlToRecordListTests
             a.ssText == e.ssText && a.ssNumber == e.ssNumber && a.ssBigNumber == e.ssBigNumber && a.ssAmount == e.ssAmount && a.ssFlag == e.ssFlag
             && a.ssDay == e.ssDay && a.ssClock == e.ssClock && a.ssMoment == e.ssMoment,
             a.ssText + "|" + a.ssNumber + "|" + a.ssBigNumber + "|" + TestLog.Show(a.ssAmount) + "|" + a.ssFlag + "|" + TestLog.Show(a.ssDay) + "|" + TestLog.Show(a.ssClock) + "|" + TestLog.Show(a.ssMoment));
+    }
+
+    // KI-40, KI-41: values that came back different from what was written
+    private static void WrittenValuesRoundTrip()
+    {
+        // an XML attribute declared after a list whose items have a Namespace (read without namespaces)
+        RLRecordXmlConfigRecordList ns = XR.Config(XR.Record("OrderLine", null, "urn:l"));
+        foreach (string name in new string[] { "ExcludeIfNull False", "platform defaults" })
+        {
+            RCDefaultXmlConfigRecord c = name == "platform defaults" ? XR.Defaults() : XR.Raw();
+            string xml = XR.ToXml(TD.Kit(), ns, c);
+            RLKitRecordList kits = new RLKitRecordList();
+            Exception ex = XR.Throws(delegate { XR.Ext.MssXmlToRecordList(xml, kits, ns, true, "", c, true, false, false); });
+            TestLog.Check("round trip, an XML attribute declared after a list whose items have a Namespace, " + name,
+                ex == null && kits.Length == 1 && kits[0].ssSTKit.ssAttr_Id == 7 && kits[0].ssSTKit.ssLines.Length == 2,
+                (ex != null ? TestLog.Describe(ex) : kits.Length + " kits, Id " + (kits.Length > 0 ? kits[0].ssSTKit.ssAttr_Id.ToString() : "-")) + " from " + TestLog.Lit(xml));
+        }
+
+        // tab, CR and LF in an XML attribute; CR LF and a lone CR in text
+        foreach (string name in new string[] { "ExcludeIfNull False", "platform defaults" })
+        {
+            RCDefaultXmlConfigRecord c = name == "platform defaults" ? XR.Defaults() : XR.Raw();
+            RCNoteRecord n = new RCNoteRecord(null);
+            n.ssSTNote.ssAttr_Lang = "a\tb\r\nc\nd\re";
+            n.ssSTNote.ssCont_Text = "x";
+            string xml = XR.ToXml(n, c);
+            RLNoteRecordList notes = new RLNoteRecordList();
+            Exception ex = XR.Throws(delegate { XR.FromXml(xml, notes, c); });
+            TestLog.Check("round trip, tab, CR and LF in an XML attribute, " + name,
+                ex == null && notes.Length == 1 && notes[0].ssSTNote.ssAttr_Lang == n.ssSTNote.ssAttr_Lang,
+                (ex != null ? TestLog.Describe(ex) : TestLog.Lit(notes.Length > 0 ? notes[0].ssSTNote.ssAttr_Lang : null)) + " from " + TestLog.Lit(xml));
+
+            RCTestRecord t = TD.Test("line1\r\nline2\rline3\nend", "x", "", "");
+            xml = XR.ToXml(t, c);
+            RLTestRecordList tests = null;
+            ex = XR.Throws(delegate { tests = TD.ReadTests(xml, XR.NoConfig(), c); });
+            TestLog.Check("round trip, CR LF, a lone CR and LF in text, " + name,
+                ex == null && tests.Length == 1 && tests[0].ssSTTest.ssAttribute1 == t.ssSTTest.ssAttribute1,
+                (ex != null ? TestLog.Describe(ex) : TestLog.Lit(tests.Length > 0 ? tests[0].ssSTTest.ssAttribute1 : null)) + " from " + TestLog.Lit(xml));
+        }
     }
 
     private static void RoundTrip(string name, RLRecordXmlConfigRecordList config)

@@ -3,8 +3,7 @@ using System;
 using OutSystems.HubEdition.RuntimePlatform.Db;
 using System.Xml;
 using System.Text;
-using System.Xml.Linq;
-using System.Linq;
+using System.Text.RegularExpressions;
 using System.Collections.Generic;
 
 namespace OutSystems.NssXmlRecords
@@ -13,16 +12,36 @@ namespace OutSystems.NssXmlRecords
     public class CssXmlRecords: IssXmlRecords {
 
         /// <summary>
-        /// Obtains the Xml Declaration to add befre the Xml serialization, based on the setting in the config
+        /// Obtains the Xml Declaration to add befre the Xml serialization, based on the setting in the config.
+        /// A blank Encoding or Standalone is left out, a blank Version is 1.0 (the declaration can't be
+        /// without it), and a value the XML specification doesn't allow there is an ApplicationException.
         /// </summary>
         private static string GetXmlDeclaration(RCDefaultXmlConfigRecord ssDefaultConfig)
         {
             STXmlDeclarationStructure config = ssDefaultConfig.ssSTDefaultXmlConfig.ssXmlDeclaration.ssSTXmlDeclaration;
-            if (config.ssAddDeclaration)
-            {
-                return "<?xml version=\"" + config.ssVersion + "\" encoding=\"" + config.ssEncoding + "\" standalone=\"" + config.ssStandalone + "\"?>" + Environment.NewLine;
-            }
-            return string.Empty;
+            if (!config.ssAddDeclaration)
+                return string.Empty;
+
+            string version = DeclarationPart(config.ssVersion, "Version", "^1\\.[0-9]+$", "1.0, 1.1 or another 1.n");
+            string encoding = DeclarationPart(config.ssEncoding, "Encoding", "^[A-Za-z][A-Za-z0-9._-]*$", "an encoding name such as UTF-8");
+            string standalone = DeclarationPart(config.ssStandalone, "Standalone", "^(yes|no)$", "yes or no");
+
+            StringBuilder declaration = new StringBuilder("<?xml version=\"");
+            declaration.Append(version.Length == 0 ? "1.0" : version).Append('"');
+            if (encoding.Length > 0)
+                declaration.Append(" encoding=\"").Append(encoding).Append('"');
+            if (standalone.Length > 0)
+                declaration.Append(" standalone=\"").Append(standalone).Append('"');
+            return declaration.Append("?>").Append(Environment.NewLine).ToString();
+        }
+
+        /// <summary>A part of the XML declaration, trimmed; empty when blank.</summary>
+        private static string DeclarationPart(string value, string name, string pattern, string allowed)
+        {
+            value = value == null ? string.Empty : value.Trim();
+            if (value.Length > 0 && !Regex.IsMatch(value, pattern, RegexOptions.CultureInvariant))
+                throw new ApplicationException("The XML declaration's " + name + " '" + value + "' is not valid: it must be " + allowed + ", or empty.");
+            return value;
         }
 
         /// <summary>
@@ -42,63 +61,10 @@ namespace OutSystems.NssXmlRecords
             if (recordList.Empty)
                 throw new ApplicationException("RecordList has no records.");
 
+            string declaration = GetXmlDeclaration(ssDefaultConfig);
+            // Without a root node the records are side by side, which is not one XML document (KI-01).
             RecordXmlSerializer serializer = new RecordXmlSerializer(new XmlSerializerConfig(ssXmlConfig, ssDefaultConfig));
-            StringBuilder sb = new StringBuilder();
-
-            if (ssAddRootNode) {
-                sb.AppendLine("<RecordList>");
-                serializer.IdentLevel++;
-            }
-
-            // Without a root node the records are side by side, which is not one XML document: the
-            // clean-up then runs on each record (KI-01).
-            bool cleanEachRecord = ssDefaultConfig.ssSTDefaultXmlConfig.ssExcludeIfNull && !ssAddRootNode;
-
-            recordList.Reset();
-            recordList.StartIteration();
-            try
-            {
-                while (!recordList.Eof)
-                {
-                    string recordXml = serializer.Serialize(recordList.Current as IRecord);
-                    if (cleanEachRecord)
-                    {
-                        recordXml = ClearXmlEmptyElements(recordXml);
-                        if (recordXml.Length > 0)
-                        {
-                            if (sb.Length > 0) sb.Append(Environment.NewLine);
-                            sb.Append(recordXml);
-                        }
-                    }
-                    else
-                    {
-                        sb.Append(recordXml);
-                    }
-
-                    recordList.Advance();
-                }
-            }
-            finally
-            {
-                recordList.EndIteration();
-            }
-
-            if (ssAddRootNode)
-            {
-                serializer.IdentLevel--;
-                sb.AppendLine("</RecordList>");
-            }
-            ssXml = sb.ToString();
-
-            //Remove all Empty Elements
-            if (ssDefaultConfig.ssSTDefaultXmlConfig.ssExcludeIfNull && !cleanEachRecord)
-            {
-                string xmlOutput;
-                xmlOutput = ClearXmlEmptyElements(ssXml);
-                ssXml = xmlOutput;
-            }
-
-            ssXml = GetXmlDeclaration(ssDefaultConfig) + ssXml;
+            ssXml = declaration + serializer.SerializeList(recordList, ssAddRootNode);
         } // MssRecordListToXml
 
         /// <summary>
@@ -114,19 +80,9 @@ namespace OutSystems.NssXmlRecords
             if (record == null)
                 throw new ApplicationException("Parameter 'Record' must be a valid IRecord.");
 
+            string declaration = GetXmlDeclaration(ssDefaultConfig);
             RecordXmlSerializer serializer = new RecordXmlSerializer(new XmlSerializerConfig(ssXmlConfig, ssDefaultConfig.ssSTDefaultXmlConfig));
-            StringBuilder sb = new StringBuilder();
-            sb.Append(serializer.Serialize(record));
-            ssXml = sb.ToString();
-
-            //Remove all Empty Elements
-            if (ssDefaultConfig.ssSTDefaultXmlConfig.ssExcludeIfNull)
-            {
-                string xmlOutput; 
-                xmlOutput = ClearXmlEmptyElements(ssXml);
-                ssXml = xmlOutput;
-            }
-            ssXml = GetXmlDeclaration(ssDefaultConfig) + ssXml;
+            ssXml = declaration + serializer.SerializeRecord(record);
         } // MssRecordToXml
 
 
@@ -238,22 +194,6 @@ namespace OutSystems.NssXmlRecords
                 && i + 5 < xml.Length && char.IsWhiteSpace(xml[i + 5]);
         }
 
-        private static string ClearXmlEmptyElements(string xml)
-        {
-
-            var document = XDocument.Parse(xml);
-            document
-                    .Descendants()
-                    // an element whose descendants hold values in XML attributes is not empty
-                    .Where(e => ( e.IsEmpty || string.IsNullOrWhiteSpace(e.Value) ) && e.Attributes().Count() == 0
-                                && !e.Descendants().Any(d => d.Attributes().Any(a => !a.IsNamespaceDeclaration)))
-                    .Remove();
-
-            xml = document.ToString();
-            
-
-            return xml;
-        }
     } // CssXmlRecords
 
 } // OutSystems.NssXmlRecords

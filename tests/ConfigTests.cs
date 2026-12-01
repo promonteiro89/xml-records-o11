@@ -48,6 +48,20 @@ public static class ConfigTests
             + "<OrderLine xmlns=\"urn:l\"><Product>Q</Product><Quantity>2</Quantity><Price>3.5</Price></OrderLine></Lines></Order>",
             XR.ToXml(TD.Order(), ns, TD.Compact()));
 
+        // KI-42: the Namespace was written as it is, so an & made XML that isn't well formed
+        RLRecordXmlConfigRecordList amp = XR.Config(XR.Record("Test", null, "http://e.com/ns?a=1&b=2"));
+        TestLog.Eq("a Namespace with & is escaped (ExcludeIfNull False)",
+            "<Test xmlns=\"http://e.com/ns?a=1&amp;b=2\"><Attribute1>a</Attribute1><Attribute2></Attribute2><Attribute3></Attribute3><Attribute4></Attribute4></Test>",
+            XR.ToXml(TD.Test("a", "", "", ""), amp, TD.Compact()));
+        string ampXml = null;
+        Exception ampError = XR.Throws(delegate { ampXml = XR.ToXml(TD.Test("a", "", "", ""), amp, XR.Defaults()); });
+        TestLog.Eq("a Namespace with & is escaped (platform defaults)",
+            XR.Lines("<Test xmlns=\"http://e.com/ns?a=1&amp;b=2\">", "  <Attribute1>a</Attribute1>", "</Test>"),
+            ampError == null ? ampXml : TestLog.Describe(ampError));
+        TestLog.Eq("a quote in a Namespace is escaped: no XML attribute is added",
+            "<Test xmlns=\"&quot; injected=&quot;yes\"><Attribute1>a</Attribute1><Attribute2></Attribute2><Attribute3></Attribute3><Attribute4></Attribute4></Test>",
+            XR.ToXml(TD.Test("a", "", "", ""), XR.Config(XR.Record("Test", null, "\" injected=\"yes")), TD.Compact()));
+
         RLRecordXmlConfigRecordList customer = XR.Config(XR.Record("Customer", "Buyer", "urn:b"));
         TestLog.Eq("EffectiveName and Namespace of a nested record in Sequence mode are not used (no record element)",
             "<Order Id=\"7\"><Number>N1</Number><Customer Code=\"C9\"><Name>Ann</Name></Customer><Lines>"
@@ -150,6 +164,39 @@ public static class ConfigTests
         TestLog.Check("NullableValue \"1900-01-01 00:00:00\" does not match a null Date (compared with the en-US text and with \"\")",
             x.Contains("<Day></Day>"), x);
 
+        // KI-44: NullableValue was compared with the value's .NET text in the thread culture
+        RCAttributeXmlConfigRecord lowerFlag = XR.Attr("Flag");
+        lowerFlag.ssSTAttributeXmlConfig.ssNullableValue = "false";
+        TestLog.Check("NullableValue \"false\" (the text written) leaves out a Boolean false",
+            !XR.ToXml(empty, XR.Config(XR.Record("AllTypes", null, null, lowerFlag)), TD.Compact()).Contains("<Flag>"));
+        RCAttributeXmlConfigRecord zeroAmount = XR.Attr("Amount");
+        zeroAmount.ssSTAttributeXmlConfig.ssNullableValue = "0";
+        TestLog.Check("NullableValue \"0\" leaves out a Decimal 0.0 (compared by value)",
+            !XR.ToXml(empty, XR.Config(XR.Record("AllTypes", null, null, zeroAmount)), TD.Compact()).Contains("<Amount>"));
+        RCAttributeXmlConfigRecord zeroNumber = XR.Attr("Number");
+        zeroNumber.ssSTAttributeXmlConfig.ssNullableValue = "0.00";
+        TestLog.Check("NullableValue \"0.00\" leaves out an Integer 0 (compared by value)",
+            !XR.ToXml(empty, XR.Config(XR.Record("AllTypes", null, null, zeroNumber)), TD.Compact()).Contains("<Number>"));
+        RCAttributeXmlConfigRecord blob = XR.Attr("Blob");
+        blob.ssSTAttributeXmlConfig.ssNullableValue = "System.Byte[]";
+        TestLog.Check("NullableValue \"System.Byte[]\" (the .NET text) leaves out a Binary Data attribute",
+            !XR.ToXml(empty, XR.Config(XR.Record("AllTypes", null, null, blob)), TD.Compact()).Contains("<Blob>"));
+        RCAllTypesRecord day15 = new RCAllTypesRecord(null);
+        day15.ssSTAllTypes.ssDay = XR.D(2024, 1, 15);
+        RCAttributeXmlConfigRecord dayText = XR.Attr("Day");
+        dayText.ssSTAttributeXmlConfig.ssNullableValue = "1/15/2024 12:00:00 AM";
+        TestLog.Eq("NullableValue with the en-US text of a date doesn't match it (the thread culture isn't used)",
+            "2024-01-15", TD.Element(XR.ToXml(day15, XR.Config(XR.Record("AllTypes", null, null, dayText)), TD.Compact()), "Day"));
+        string ptAmount = null;
+        XR.InCulture("pt-PT", delegate {
+            RCAllTypesRecord oneAndHalf = new RCAllTypesRecord(null);
+            oneAndHalf.ssSTAllTypes.ssAmount = 1.5M;
+            RCAttributeXmlConfigRecord comma = XR.Attr("Amount");
+            comma.ssSTAttributeXmlConfig.ssNullableValue = "1,5";
+            ptAmount = TD.Element(XR.ToXml(oneAndHalf, XR.Config(XR.Record("AllTypes", null, null, comma)), TD.Compact()), "Amount");
+        });
+        TestLog.Eq("pt-PT thread culture: NullableValue \"1,5\" doesn't match an Amount written 1.5", "1.5", ptAmount);
+
         RCAttributeXmlConfigRecord keep = XR.Attr("Number");
         keep.ssSTAttributeXmlConfig.ssNullableValue = "0";
         keep.ssSTAttributeXmlConfig.ssExcludeIfNull = false;
@@ -176,6 +223,19 @@ public static class ConfigTests
         TestLog.Eq("an empty list with attribute ExcludeIfNull False keeps its wrapper (DefaultConfig ExcludeIfNull False)",
             "<Order Id=\"7\"><Number>N1</Number><Customer Code=\"C9\"><Name>Ann</Name></Customer><Lines></Lines></Order>",
             XR.ToXml(noLines, XR.Config(XR.Record("Order", null, null, list)), TD.Compact()));
+        TestLog.Eq("an empty list with attribute ExcludeIfNull False keeps its wrapper (platform defaults)",
+            XR.Lines("<Order Id=\"7\">", "  <Number>N1</Number>", "  <Customer Code=\"C9\">", "    <Name>Ann</Name>", "  </Customer>", "  <Lines />", "</Order>"),
+            XR.ToXml(noLines, XR.Config(XR.Record("Order", null, null, list)), XR.Defaults()));
+        RCAttributeXmlConfigRecord keepCustomer = XR.Attr("Customer");
+        keepCustomer.ssSTAttributeXmlConfig.ssExcludeIfNull = false;
+        RCOrderRecord noCustomer = TD.Order();
+        noCustomer.ssSTOrder.ssCustomer = new RCCustomerRecord(null);
+        TestLog.Eq("an empty nested record with attribute ExcludeIfNull False keeps its element (platform defaults)",
+            XR.Lines("<Order Id=\"7\">", "  <Number>N1</Number>", "  <Customer />", "  <Lines>",
+                "    <OrderLine>", "      <Product>P</Product>", "      <Quantity>2</Quantity>", "      <Price>3.5</Price>", "    </OrderLine>",
+                "    <OrderLine>", "      <Product>Q</Product>", "      <Quantity>2</Quantity>", "      <Price>3.5</Price>", "    </OrderLine>",
+                "  </Lines>", "</Order>"),
+            XR.ToXml(noCustomer, XR.Config(XR.Record("Order", null, null, keepCustomer)), XR.Defaults()));
         RCAttributeXmlConfigRecord listDrop = XR.Attr("Lines");
         TestLog.Eq("an empty list with attribute ExcludeIfNull True is left out (DefaultConfig ExcludeIfNull False)",
             "<Order Id=\"7\"><Number>N1</Number><Customer Code=\"C9\"><Name>Ann</Name></Customer></Order>",
@@ -202,8 +262,19 @@ public static class ConfigTests
 
         RCDefaultXmlConfigRecord zero = XR.Zero();
         zero.ssSTDefaultXmlConfig.ssXmlDeclaration.ssSTXmlDeclaration.ssAddDeclaration = true;
-        TestLog.Check("AddDeclaration on a zero-initialized config: empty version, encoding and standalone",
-            XR.ToXml(t, zero).StartsWith("<?xml version=\"\" encoding=\"\" standalone=\"\"?>" + XR.NL + "<Test>", StringComparison.Ordinal));
+        // KI-42: blank parts were written empty (version=""), which no parser accepts
+        TestLog.Check("AddDeclaration on a zero-initialized config: version 1.0, blank encoding and standalone left out",
+            XR.ToXml(t, zero).StartsWith("<?xml version=\"1.0\"?>" + XR.NL + "<Test>", StringComparison.Ordinal), TestLog.Lit(XR.ToXml(t, zero)));
+        RCDefaultXmlConfigRecord noStandalone = TD.Compact();
+        noStandalone.ssSTDefaultXmlConfig.ssXmlDeclaration.ssSTXmlDeclaration.ssAddDeclaration = true;
+        noStandalone.ssSTDefaultXmlConfig.ssXmlDeclaration.ssSTXmlDeclaration.ssStandalone = "";
+        TestLog.Check("AddDeclaration with a blank Standalone: left out",
+            XR.ToXml(t, noStandalone).StartsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + XR.NL + "<Test>", StringComparison.Ordinal), TestLog.Lit(XR.ToXml(t, noStandalone)));
+        RCDefaultXmlConfigRecord badEncoding = TD.Compact();
+        badEncoding.ssSTDefaultXmlConfig.ssXmlDeclaration.ssSTXmlDeclaration.ssAddDeclaration = true;
+        badEncoding.ssSTDefaultXmlConfig.ssXmlDeclaration.ssSTXmlDeclaration.ssEncoding = "UTF-8\" x=\"1";
+        TestLog.Throws("an XML declaration Encoding that isn't an encoding name: ApplicationException that names it",
+            XR.Throws(delegate { XR.ToXml(t, badEncoding); }), typeof(ApplicationException), "Encoding");
 
         RCDefaultXmlConfigRecord withClean = XR.Defaults();
         withClean.ssSTDefaultXmlConfig.ssXmlDeclaration.ssSTXmlDeclaration.ssAddDeclaration = true;
@@ -232,6 +303,23 @@ public static class ConfigTests
 
     private static void InvalidConfig()
     {
+        // KI-43: names were written as they were: XML that isn't well formed, or an XmlException with the
+        // platform defaults
+        RLRecordXmlConfigRecordList badName = XR.Config(XR.Record("Test", "bad name", null));
+        TestLog.Throws("an EffectiveName that isn't an XML name: ApplicationException that names it (ExcludeIfNull False)",
+            XR.Throws(delegate { XR.ToXml(TD.Test("a", "", "", ""), badName, TD.Compact()); }), typeof(ApplicationException), "'bad name'");
+        TestLog.Throws("an EffectiveName that isn't an XML name: ApplicationException that names it (platform defaults)",
+            XR.Throws(delegate { XR.ToXml(TD.Test("a", "", "", ""), badName, XR.Defaults()); }), typeof(ApplicationException), "'bad name'");
+        TestLog.Throws("an AttributeName that isn't an XML name: ApplicationException that names it",
+            XR.Throws(delegate { XR.ToXml(TD.Test("a", "", "", ""), XR.Config(XR.Record("Test", null, null, XR.Attr("Attribute1", "1st"))), TD.Compact()); }),
+            typeof(ApplicationException), "'1st'");
+        TestLog.Throws("two attributes written as the same XML attribute: ApplicationException",
+            XR.Throws(delegate { XR.ToXml(TD.Test("1", "2", "", ""), XR.Config(XR.Record("Test", null, null, XR.Attr("Attribute1", "Attr_A"), XR.Attr("Attribute2", "Attr_A"))), TD.Compact()); }),
+            typeof(ApplicationException), "'A' twice");
+        TestLog.Eq("a prefixed name is an XML name: written as it is",
+            "<p:Test><Attribute1>a</Attribute1><Attribute2></Attribute2><Attribute3></Attribute3><Attribute4></Attribute4></p:Test>",
+            XR.ToXml(TD.Test("a", "", "", ""), XR.Config(XR.Record("Test", "p:Test", null)), TD.Compact()));
+
         // KI-51: a duplicate was Dictionary.Add's ArgumentException "An item with the same key has already been added"
         TestLog.Throws("the same RecordName twice: ApplicationException naming the RecordName",
             XR.Throws(delegate { XR.ToXml(TD.Order(), XR.Config(XR.Record("Order", null, null), XR.Record("Order", null, null)), XR.Raw()); }),

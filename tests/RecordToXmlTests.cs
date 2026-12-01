@@ -16,6 +16,8 @@ public static class RecordToXmlTests
         SpecialCharacters();
         NestedRecordAndList();
         AttributeAndContentPrefixes();
+        AttributesOnTheirOwnElement();
+        LineBreaksInValues();
         RecordShapes();
         InvalidInputs();
     }
@@ -52,8 +54,9 @@ public static class RecordToXmlTests
         TestLog.Eq("Decimal has no thousands separator (en-US default culture)", "1234567.891", TD.Element(Write(big, TD.Compact()), "Amount"));
     }
 
-    // With the platform defaults (ExcludeIfNull True) empty values are left out and the XML is
-    // re-formatted by an XDocument pass: two-space indentation, Environment.NewLine, no trailing line break.
+    // With the platform defaults (ExcludeIfNull True) empty values are left out and the XML has the layout
+    // of the XDocument pass earlier versions ran: two-space indentation, Environment.NewLine, no trailing
+    // line break.
     private static void DefaultsAndEmptyValues()
     {
         TestLog.Eq("every basic type, platform defaults: re-formatted with two spaces",
@@ -100,12 +103,13 @@ public static class RecordToXmlTests
             Write(t, XR.Defaults()));
 
         RCTestRecord u = TD.Test("Olá € 日本 😀", "line1\r\nline2\ttab", "", "");
-        TestLog.Eq("non-ASCII text and line breaks are written as is (ExcludeIfNull False)",
-            "<Test>\r\n\t<Attribute1>Olá € 日本 😀</Attribute1>\r\n\t<Attribute2>line1\r\nline2\ttab</Attribute2>\r\n"
+        // KI-41: a parser reads a CR, and a CR LF, in text as LF; the character reference keeps it
+        TestLog.Eq("non-ASCII text, tab and LF are written as is, CR as &#13; (ExcludeIfNull False)",
+            "<Test>\r\n\t<Attribute1>Olá € 日本 😀</Attribute1>\r\n\t<Attribute2>line1&#13;\nline2\ttab</Attribute2>\r\n"
             + "\t<Attribute3></Attribute3>\r\n\t<Attribute4></Attribute4>\r\n</Test>\r\n",
             Write(u, XR.Raw()));
-        TestLog.Eq("a CRLF inside Text becomes a new line with the platform defaults (XML end-of-line handling)",
-            XR.Lines("<Test>", "  <Attribute1>Olá € 日本 😀</Attribute1>", "  <Attribute2>line1" + XR.NL + "line2\ttab</Attribute2>", "</Test>"),
+        TestLog.Eq("a CRLF inside Text is written as &#13; and a new line with the platform defaults",
+            XR.Lines("<Test>", "  <Attribute1>Olá € 日本 😀</Attribute1>", "  <Attribute2>line1&#13;" + XR.NL + "line2\ttab</Attribute2>", "</Test>"),
             Write(u, XR.Defaults()));
 
         // KI-09: a character XML 1.0 cannot hold (U+0001) is written raw: the output is not XML
@@ -117,6 +121,10 @@ public static class RecordToXmlTests
         ex = XR.Throws(delegate { Write(ctrl, XR.Defaults()); });
         TestLog.Check("a control character gives well-formed XML or a clear error (platform defaults)",
             ex == null || ex is ApplicationException, TestLog.Describe(ex));
+        TestLog.Throws("a control character: the error names the attribute, the record and the character",
+            XR.Throws(delegate { Write(ctrl, XR.Raw()); }), typeof(ApplicationException), "attribute 'Attribute1' of record 'Test' has the character U+0001");
+        TestLog.Throws("an unpaired surrogate (half of an emoji): ApplicationException",
+            XR.Throws(delegate { Write(TD.Test("a\ud83d", "", "", ""), XR.Defaults()); }), typeof(ApplicationException), "U+D83D");
     }
 
     private static void NestedRecordAndList()
@@ -195,6 +203,46 @@ public static class RecordToXmlTests
             + "<aRecordList><Test A=\"a\"><Attribute2></Attribute2><Attribute3></Attribute3><Attribute4></Attribute4></Test></aRecordList>"
             + "<aRecord A=\"x\"><Attribute2></Attribute2><Attribute3></Attribute3><Attribute4></Attribute4></aRecord></TestHierarchical>",
             XR.ToXml(TD.Hierarchical(), nested, TD.Compact()));
+    }
+
+    // KI-40: the XML attributes of a record were inserted into the text already written, before the
+    // first " xmlns=\"" in it: one declared after a list whose items have a Namespace went on an item.
+    private static void AttributesOnTheirOwnElement()
+    {
+        RLRecordXmlConfigRecordList ns = XR.Config(XR.Record("OrderLine", null, "urn:l"));
+        TestLog.Eq("an XML attribute declared after a list whose items have a Namespace goes on its own element (ExcludeIfNull False)",
+            "<Kit Id=\"7\"><Number>N1</Number><Customer Code=\"C9\"><Name>Ann</Name></Customer><Lines>"
+            + "<OrderLine xmlns=\"urn:l\"><Product>P</Product><Quantity>2</Quantity><Price>3.5</Price></OrderLine>"
+            + "<OrderLine xmlns=\"urn:l\"><Product>Q</Product><Quantity>2</Quantity><Price>3.5</Price></OrderLine></Lines></Kit>",
+            XR.ToXml(TD.Kit(), ns, TD.Compact()));
+        TestLog.Eq("an XML attribute declared after a list whose items have a Namespace goes on its own element (platform defaults)",
+            XR.Lines("<Kit Id=\"7\">", "  <Number>N1</Number>", "  <Customer Code=\"C9\">", "    <Name>Ann</Name>", "  </Customer>",
+                "  <Lines>", "    <OrderLine xmlns=\"urn:l\">", "      <Product>P</Product>", "      <Quantity>2</Quantity>", "      <Price>3.5</Price>", "    </OrderLine>",
+                "    <OrderLine xmlns=\"urn:l\">", "      <Product>Q</Product>", "      <Quantity>2</Quantity>", "      <Price>3.5</Price>", "    </OrderLine>",
+                "  </Lines>", "</Kit>"),
+            XR.ToXml(TD.Kit(), ns, XR.Defaults()));
+        RCKitRecord odd = TD.Kit();
+        odd.ssSTKit.ssCustomer.ssSTCustomer.ssAttr_Code = "x xmlns=";
+        TestLog.Eq("an XML attribute declared after a value ending in ' xmlns=': well-formed XML",
+            "<Kit Id=\"7\"><Number>N1</Number><Customer Code=\"x xmlns=\"><Name>Ann</Name></Customer><Lines>"
+            + "<OrderLine><Product>P</Product><Quantity>2</Quantity><Price>3.5</Price></OrderLine>"
+            + "<OrderLine><Product>Q</Product><Quantity>2</Quantity><Price>3.5</Price></OrderLine></Lines></Kit>",
+            XR.ToXml(odd, TD.Compact()));
+    }
+
+    // KI-41: tab, CR and LF in an XML attribute are read as spaces by a parser, and CR in text as LF.
+    private static void LineBreaksInValues()
+    {
+        RCNoteRecord n = new RCNoteRecord(null);
+        n.ssSTNote.ssAttr_Lang = "a\tb\r\nc";
+        n.ssSTNote.ssCont_Text = "x";
+        TestLog.Eq("tab, CR and LF in an XML attribute are character references (ExcludeIfNull False)",
+            "<Note Lang=\"a&#9;b&#13;&#10;c\">x</Note>", Write(n, TD.Compact()));
+        TestLog.Eq("tab, CR and LF in an XML attribute are character references (platform defaults)",
+            "<Note Lang=\"a&#9;b&#13;&#10;c\">" + XR.NL + "\tx" + XR.NL + "</Note>", Write(n, XR.Defaults()));
+        TestLog.Eq("a lone CR in text is a character reference (ExcludeIfNull False)",
+            "<Test><Attribute1>a&#13;b</Attribute1><Attribute2></Attribute2><Attribute3></Attribute3><Attribute4></Attribute4></Test>",
+            Write(TD.Test("a\rb", "", "", ""), TD.Compact()));
     }
 
     private static void RecordShapes()
