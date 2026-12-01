@@ -13,6 +13,7 @@ Reading XML is safe with input from outside, and errors keep values out of the l
 - With IgnoreXmlDeclarationAndNS True, the XML was cut up to the first `?>` even when it had no declaration, so a value holding `?>` made it fail to load. Only a declaration at the start is now removed (KI-27).
 - With ShowXmlInLogs False, a value that couldn't be converted was still put in the error message and in its inner exception. The message now names only the element and its type, for example `Element: Number; Type: Integer`, and has no inner exception. With ShowXmlInLogs True the value is shown as before, cut after 100 characters (KI-29).
 - With an EffectiveName set, "does not match the record definition" named only the structure. It now also names the EffectiveName expected (KI-29).
+- The descriptions of XmlToRecordList's Xml, BypassComments and ShowXmlInLogs inputs say which elements are records, that a DOCTYPE is skipped, and what errors show with ShowXmlInLogs True and False.
 
 Behaviour changes: check these before upgrading.
 
