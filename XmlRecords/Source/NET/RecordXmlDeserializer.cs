@@ -28,7 +28,50 @@ namespace OutSystems.NssXmlRecords
 
         public void Deserialize(IEnumerable nodes)
         {
-            this.Deserialize(nodes, _rl, string.Empty, true);
+            RecordMap wrapper = _config.TypeMapper.AllStructures ? _config.TypeMapper.Wrapper(_rl.Current.GetType()) : null;
+            if (wrapper != null)
+                DeserializeWrapped(nodes, wrapper);
+            else
+                this.Deserialize(nodes, _rl, string.Empty, true);
+        }
+
+        // DefaultConfig AllStructures True and records with two or more structures or entities (FEAT-07):
+        // each record element is the wrapper the writer writes (named after the record, RCOrderCustomerRecord:
+        // OrderCustomer, or its EffectiveName), and each structure is read from the wrapper's first child
+        // element named after it (its EffectiveName, or Order for ssSTOrder), with the config keys
+        // OrderCustomer/Order, Order. A structure without an element keeps its default; other child
+        // elements are not read.
+        private void DeserializeWrapped(IEnumerable nodes, RecordMap wrapper)
+        {
+            string hierarchy = "/" + wrapper.RecordName;
+            RecordNames names = Names(wrapper.RecordName, _config.GetConfig(hierarchy));
+            RecordNames[] structureNames = new RecordNames[wrapper.Structures.Length];
+            for (int i = 0; i < structureNames.Length; i++)
+            {
+                string structureName = wrapper.Structures[i].Name;
+                structureNames[i] = Names(structureName, _config.GetConfig(hierarchy + "/" + structureName));
+            }
+
+            foreach (XmlNode node in nodes)
+            {
+                if (!names.Match(node, _localNames))
+                    throw new ApplicationException("The current node (" + node.Name + ") does not match the record definition (" + wrapper.RecordName + ")"
+                        + (names.Name != wrapper.RecordName ? ", whose EffectiveName is " + names.Name : string.Empty)
+                        + ": with DefaultConfig AllStructures True, a record with several structures is read from an element named after the record");
+
+                IRecord rec = _config.TypeMapper.GetEmptyRecord(_rl);
+                for (int i = 0; i < structureNames.Length; i++)
+                {
+                    XmlNode elem = structureNames[i].FirstChild(node, _localNames);
+                    if (elem == null)
+                        continue;
+                    StructureMember structure = wrapper.Structures[i];
+                    ISimpleRecord structValue = (ISimpleRecord)structure.Field.GetValue(rec);
+                    LoadStructure(structure.Name, structValue, elem, hierarchy);
+                    structure.Field.SetValue(rec, structValue);
+                }
+                _rl.Append(rec);
+            }
         }
 
         private void Deserialize(IEnumerable nodes, RecordList rl, string parentHierarchy, bool validateRecordName)
@@ -125,7 +168,15 @@ namespace OutSystems.NssXmlRecords
         {
 
             _config.TypeMapper.GetSimpleRecordInfo(rec, out string recName, out ISimpleRecord structValue, out FieldInfo recordTypeSubfield);
+            LoadStructure(recName, structValue, node, parentHierarchy);
+            if (recordTypeSubfield != null) {
+                recordTypeSubfield.SetValue(rec, structValue);
+            }
+        }
 
+        // The attributes of the structure (boxed: they are set in structValue) named recName, read from `node`
+        private void LoadStructure(string recName, ISimpleRecord structValue, XmlNode node, string parentHierarchy)
+        {
             string hierarchy = parentHierarchy + "/" + recName;
             XmlSerializerAttributeConfig config = _config.GetConfig(hierarchy);
             // the structure's attributes are known once per type, their layout once per config (PERF-01)
@@ -208,10 +259,6 @@ namespace OutSystems.NssXmlRecords
                 }
 
                 curField.SetValue(structValue, val);
-            }
-
-            if (recordTypeSubfield != null) {
-                recordTypeSubfield.SetValue(rec, structValue);
             }
         }
 
@@ -350,6 +397,17 @@ namespace OutSystems.NssXmlRecords
             {
                 return XmlNames.Matches(node, Name, localNames)
                     || (EntityName != null && XmlNames.Matches(node, EntityName, localNames));
+            }
+
+            // the first child element with one of the names, in document order
+            public XmlNode FirstChild(XmlNode node, bool localNames)
+            {
+                for (XmlNode child = node.FirstChild; child != null; child = child.NextSibling)
+                {
+                    if (child.NodeType == XmlNodeType.Element && Match(child, localNames))
+                        return child;
+                }
+                return null;
             }
 
             // the child elements with one of the names, in document order

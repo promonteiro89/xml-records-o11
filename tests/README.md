@@ -84,6 +84,7 @@ encrypted DLLs locally: `PLATFORM_DLLS_PASSPHRASE=... scripts/decrypt-platform-d
 
 | File | Covers |
 |---|---|
+| AllStructuresTests | DefaultConfig AllStructures (2.2, KI-08): records with two structures or two entities written as one element named after the record and read back, RecordListToXml with and without AddRootNode, EffectiveName and Namespace of the record, config of the structures inside it (plain and hierarchical keys), ExcludeIfNull, Indentation, prefixed names, errors; records with one structure, and AllStructures False, unchanged |
 | RecordToXmlTests | every basic type (Text, Integer, Long Integer, Decimal, Boolean, Date, Time, Date Time, Binary Data), platform defaults vs ExcludeIfNull False vs a zero-initialized config, escaping, nested record and list, Attr_ / Cont_ prefixes, structures, entities, a record with two structures, invalid inputs |
 | RecordListToXmlTests | lists with the platform defaults, AddRootNode, XML declaration, Indentation, empty list and invalid inputs |
 | ConfigTests | AttributeName, EffectiveName, Namespace, hierarchical keys (`Parent/Child`, three levels), RecordMode / RecordListMode Child and Sequence, ExcludeIfNull and NullableValue, XML declaration options, Indentation, duplicate config |
@@ -101,7 +102,7 @@ sample records and readers; `TestRecordTypes.cs` test-only record types written 
 Studio's generated code (an `ISimpleRecord` structure with `ss` fields, an `RC...Record` wrapper with an
 `ssST...`/`ssEN...` field, an `RL...RecordList`, `OptimizedAttributes`, `Duplicate`, the `string[]`
 constructor): AllTypes, Customer, OrderLine, Order (nested record and list, `Attr_Id`), Kit (Order's attributes with `Attr_Id` declared last), Note (`Attr_` and
-`Cont_`), Level1-3, the entity Product and OrderCustomer (a record with two structures); Part and Assembly,
+`Cont_`), Level1-3, the entity Product, OrderCustomer (a record with two structures) and InvoiceProduct (a record with two entities, the generated-shape Invoice and Product); Part and Assembly,
 Address and Person, Shop and MixedNote for the read-path checks. Product has public fields, which Service
 Studio doesn't generate; the entity Invoice is in the generated shape (`ENInvoiceEntityRecord` with private
 `_ss` fields behind properties, `RCInvoiceRecord`, `RLInvoiceRecordList` and the entity-typed `RLInvoiceList`),

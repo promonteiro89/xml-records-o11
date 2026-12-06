@@ -33,8 +33,13 @@ namespace OutSystems.NssXmlRecords
             }
         }
 
+        // DefaultConfig AllStructures: a record with several structures or entities is written and read as
+        // a wrapper element holding one element per structure (FEAT-07)
+        private readonly bool _allStructures;
+
         public TypeMapper(STDefaultXmlConfigStructure defaultConfig)
         {
+            this._allStructures = defaultConfig.ssAllStructures;
             if (!string.IsNullOrEmpty(defaultConfig.ssTypeDecimalCulture))
                 this._decimalCulture = defaultConfig.ssTypeDecimalCulture;
 
@@ -308,6 +313,25 @@ namespace OutSystems.NssXmlRecords
             return recName != null && _entityNames.TryGetValue(recName, out entityName) ? entityName : null;
         }
 
+        /// <summary>DefaultConfig AllStructures (FEAT-07).</summary>
+        public bool AllStructures
+        {
+            get { return _allStructures; }
+        }
+
+        /// <summary>
+        /// The map of a record of this type when it is written and read as a wrapper of its structures:
+        /// DefaultConfig AllStructures is True and the record holds two or more structures or entities.
+        /// Null otherwise, so a record with one structure, or a structure passed directly, is unchanged.
+        /// </summary>
+        public RecordMap Wrapper(Type recordType)
+        {
+            if (!_allStructures)
+                return null;
+            RecordMap map = RecordMaps.Record(recordType);
+            return map.Structures != null && map.Structures.Length > 1 ? map : null;
+        }
+
         public void GetSimpleRecordInfo(IRecord rec, out String recName, out ISimpleRecord structValue) {
             FieldInfo dummy;
             GetSimpleRecordInfo(rec, out recName, out structValue, out dummy);
@@ -373,6 +397,20 @@ namespace OutSystems.NssXmlRecords
         }
     }
 
+    /// <summary>A structure or entity held by a record: its field, and its name (ssSTOrder, ssENOrder: Order).</summary>
+    internal sealed class StructureMember
+    {
+        public readonly FieldInfo Field;
+        public readonly string Name;
+
+        public StructureMember(FieldInfo field)
+        {
+            Field = field;
+            // remove the platform's ssST or ssEN prefix
+            Name = field.Name.RemoveIfStartsWith("ssST").RemoveIfStartsWith("ssEN");
+        }
+    }
+
     /// <summary>A record type as the actions see it: a structure or entity itself, or a record that holds one.</summary>
     internal sealed class RecordMap
     {
@@ -389,6 +427,16 @@ namespace OutSystems.NssXmlRecords
         /// type is seen in the call.
         /// </summary>
         public readonly string EntityName;
+        /// <summary>
+        /// Every structure or entity a record holds, in the order of its fields (an aggregate's record that
+        /// joins two sources has two); the first is StructureField. Null when IsStructure.
+        /// </summary>
+        public readonly StructureMember[] Structures;
+        /// <summary>
+        /// The record's own name, of the wrapper element of a record with several structures (DefaultConfig
+        /// AllStructures): RCOrderCustomerRecord gives OrderCustomer. Null when IsStructure.
+        /// </summary>
+        public readonly string RecordName;
 
         public RecordMap(Type type)
         {
@@ -420,6 +468,21 @@ namespace OutSystems.NssXmlRecords
                 StructureField = type.GetFields().First(f => typeof(ISimpleRecord).IsAssignableFrom(f.FieldType));
                 // Get name and remove platform ssST prefix
                 Name = StructureField.Name.RemoveIfStartsWith("ssST").RemoveIfStartsWith("ssEN");
+
+                List<StructureMember> structures = new List<StructureMember>();
+                foreach (FieldInfo field in type.GetFields())
+                {
+                    if (typeof(ISimpleRecord).IsAssignableFrom(field.FieldType))
+                        structures.Add(new StructureMember(field));
+                }
+                Structures = structures.ToArray();
+
+                // Service Studio's RC<Name>Record
+                string recordName = type.Name;
+                if (recordName.StartsWith("RC", StringComparison.Ordinal) && recordName.EndsWith("Record", StringComparison.Ordinal)
+                    && recordName.Length > "RCRecord".Length)
+                    recordName = recordName.Substring(2, recordName.Length - "RCRecord".Length);
+                RecordName = recordName;
             }
         }
     }

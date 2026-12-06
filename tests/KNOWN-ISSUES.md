@@ -24,7 +24,6 @@ or crash in a plausible use; **Low** edge input, unclear error, cosmetic.
 
 | ID | Sev | Action(s) | Symptom | Cause |
 |---|---|---|---|---|
-| KI-08 | High | RecordToXml, RecordListToXml, XmlToRecordList | A record with more than one structure or entity (an aggregate's record joining two sources) writes and reads only the first one; the others are silently dropped. | `GetSimpleRecordInfo` takes the first `ISimpleRecord` field (TypeMapper.cs:132). |
 | KI-60 (BUG-26) | Medium | RecordToXml, RecordListToXml | An entity-typed variable or list (Service Studio's `EN<Name>EntityRecord`, e.g. an `Invoice List`, or a structure attribute of that type) is written as `<InvoiceEntityRecord>` instead of `<Invoice>`. An aggregate's record (`RC<Name>Record`) is not affected. Since 2.1 reading takes both names and RecordName `Invoice` applies (KI-80), so only writing is left, for 3.0. Workaround: a RecordXmlConfig with RecordName `Invoice` (or `InvoiceEntityRecord`) and EffectiveName `Invoice`. | `GetSimpleRecordInfo` removes `EN` and a trailing `Entity` (TypeMapper.cs:243-251); the generated suffix is `EntityRecord`. Writing the entity's name changes the XML existing consumers receive, so it waits for 3.0 (BRK-01). |
 
 ### Without a failing check
@@ -114,3 +113,9 @@ the published DLL and pass on the source.
 | KI-87 (BUG-24) | Medium | RecordToXml, RecordListToXml | The items of a list of a basic type were not written, so they were neither escaped nor checked. | Each item is escaped like any value (the five special characters, `&#13;` for CR); a character XML 1.0 can't hold is an ApplicationException naming the item ("Item 2 of attribute 'Tags' of record 'Tagged' has the character U+0001..."). |
 | KI-88 (BUG-24) | High | XmlToRecordList | A list of a basic type couldn't be read back, in either mode. | Child mode reads every child element of the attribute's first element, whatever its name (`<Item>`, `<Value>`, `<p:Tag>`); Sequence mode every child element of the record with the attribute's name, wherever it is among the record's other elements. Each item is the element's text. |
 | KI-89 (BUG-24) | Medium | RecordToXml, RecordListToXml, XmlToRecordList | An AttributeName on a list of a basic type renamed an element that held the type name. | AttributeName renames the attribute's element (Child mode) or the repeated element (Sequence mode), when writing and reading; the items of Child mode stay `<Item>`. |
+
+## Fixed in 2.2 (unreleased)
+
+| ID | Sev | Action(s) | Defect | Fix |
+|---|---|---|---|---|
+| KI-08 (FEAT-07) | High | RecordToXml, RecordListToXml, XmlToRecordList | A record with more than one structure or entity (an aggregate's record joining two sources, `RCOrderCustomerRecord` with `ssSTOrder` and `ssSTCustomer`) wrote and read only the first one; the others were silently dropped. | `RecordMap` (TypeMapper.cs) keeps every structure of a record type. With DefaultConfig AllStructures True such a record is one element named after the record (`<OrderCustomer>`) holding each structure's element, written as the structure alone would be, and read back the same way. AllStructures is False by default, which keeps the 2.1 output (first structure only): the check that pins it passes on both targets. |

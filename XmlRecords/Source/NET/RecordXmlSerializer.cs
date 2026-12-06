@@ -45,7 +45,7 @@ namespace OutSystems.NssXmlRecords
         /// <summary>The XML of one record (RecordToXml).</summary>
         public string SerializeRecord(IRecord rec)
         {
-            WriteRecordElement(rec, string.Empty, false);
+            WriteGivenRecord(rec);
             return _out.ToString();
         }
 
@@ -77,7 +77,7 @@ namespace OutSystems.NssXmlRecords
                     // records side by side in the formatted layout: one formatted record per line (KI-01)
                     if (!first && !addRootNode && _out.Formatted && _indent)
                         _out.Append(Environment.NewLine);
-                    WriteRecordElement(recordList.Current as IRecord, string.Empty, false);
+                    WriteGivenRecord(recordList.Current as IRecord);
                     first = false;
                     recordList.Advance();
                 }
@@ -116,10 +116,15 @@ namespace OutSystems.NssXmlRecords
             // Required for database entities
             rec = rec.Duplicate();
 
-            OpenRecord r = new OpenRecord();
             string recName;
             ISimpleRecord structValue;
             _mapper.GetSimpleRecordInfo(rec, out recName, out structValue);
+            return Open(recName, structValue, parentHierarchy);
+        }
+
+        private OpenRecord Open(string recName, ISimpleRecord structValue, string parentHierarchy)
+        {
+            OpenRecord r = new OpenRecord();
             r.Name = recName;
             r.Structure = structValue;
             r.Hierarchy = parentHierarchy + "/" + recName;
@@ -135,7 +140,11 @@ namespace OutSystems.NssXmlRecords
         /// </summary>
         private bool WriteRecordElement(IRecord rec, string parentHierarchy, bool leaveOutIfEmpty)
         {
-            OpenRecord r = Open(rec, parentHierarchy);
+            return WriteRecordElement(Open(rec, parentHierarchy), leaveOutIfEmpty);
+        }
+
+        private bool WriteRecordElement(OpenRecord r, bool leaveOutIfEmpty)
+        {
             string name = string.IsNullOrEmpty(r.Config.EffectiveName) ? r.Name : r.Config.EffectiveName;
             CheckName(name, "the element of record '" + r.Name + "' (its EffectiveName in XmlConfig, or the structure's name)");
 
@@ -150,6 +159,49 @@ namespace OutSystems.NssXmlRecords
             _out.StartElement(name, attributes);
             WriteElements(r);
             return _out.EndElement(leaveOutIfEmpty);
+        }
+
+        /// <summary>
+        /// A record given to the action (RecordToXml, or an item of RecordListToXml's list): always written.
+        /// With DefaultConfig AllStructures True, a record with two or more structures or entities is
+        /// written as one element named after the record (RCOrderCustomerRecord: OrderCustomer, or its
+        /// EffectiveName, with its Namespace) that holds each structure's element, in the order of the
+        /// record's fields, written as the structure alone would be, with the config keys
+        /// OrderCustomer/Order, Order (FEAT-07). An empty structure is left out when the ExcludeIfNull of
+        /// the wrapper's AttributeXmlConfig named after it (without one, DefaultConfig's) is True, as an
+        /// empty nested record is.
+        /// </summary>
+        private void WriteGivenRecord(IRecord rec)
+        {
+            RecordMap wrapper = rec == null ? null : _mapper.Wrapper(rec.GetType());
+            if (wrapper == null)
+            {
+                WriteRecordElement(rec, string.Empty, false);
+                return;
+            }
+
+            // Required for database entities
+            rec = rec.Duplicate();
+            string hierarchy = "/" + wrapper.RecordName;
+            XmlSerializerAttributeConfig config = _config.GetConfig(hierarchy);
+            string name = string.IsNullOrEmpty(config.EffectiveName) ? wrapper.RecordName : config.EffectiveName;
+            CheckName(name, "the element of record '" + wrapper.RecordName + "' (its EffectiveName in XmlConfig, or the record's name)");
+
+            List<KeyValuePair<string, string>> attributes = null;
+            if (!string.IsNullOrEmpty(config.Namespace))
+            {
+                CheckCharacters(config.Namespace, "The Namespace of record '" + wrapper.RecordName + "'");
+                attributes = new List<KeyValuePair<string, string>>();
+                attributes.Add(new KeyValuePair<string, string>("xmlns", config.Namespace));
+            }
+
+            _out.StartElement(name, attributes);
+            foreach (StructureMember structure in wrapper.Structures)
+            {
+                ISimpleRecord value = (ISimpleRecord)structure.Field.GetValue(rec);
+                WriteRecordElement(Open(structure.Name, value, hierarchy), config.ExcludeIfNull(structure.Name));
+            }
+            _out.EndElement(false);
         }
 
         /// <summary>
