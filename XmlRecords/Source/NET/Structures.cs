@@ -1205,6 +1205,7 @@ namespace OutSystems.NssXmlRecords {
 		internal static readonly GlobalObjectKey IdTypeDateFormat = GlobalObjectKey.Parse("CKIsH6O2Yk+pMNZYMYGVOw*G3Fi6XF_JUOLW5yxN3rcWg");
 		internal static readonly GlobalObjectKey IdTypeTimeFormat = GlobalObjectKey.Parse("CKIsH6O2Yk+pMNZYMYGVOw*EIgnT1_jKk6xf4_HpeoTCQ");
 		internal static readonly GlobalObjectKey IdIndentation = GlobalObjectKey.Parse("CKIsH6O2Yk+pMNZYMYGVOw*Y_f4NY3MYE+05yYGtP9g+A");
+		internal static readonly GlobalObjectKey IdAllStructures = GlobalObjectKey.Parse("CKIsH6O2Yk+pMNZYMYGVOw*Rn1huSEaz0+B1XiTGSo6VQ");
 
 		public static void EnsureInitialized() {}
 		[System.Xml.Serialization.XmlElement("ExcludeIfNull")]
@@ -1240,6 +1241,9 @@ namespace OutSystems.NssXmlRecords {
 		[System.Xml.Serialization.XmlElement("Indentation")]
 		public bool ssIndentation;
 
+		[System.Xml.Serialization.XmlElement("AllStructures")]
+		public bool ssAllStructures;
+
 
 		public BitArray OptimizedAttributes;
 
@@ -1256,6 +1260,7 @@ namespace OutSystems.NssXmlRecords {
 			ssTypeDateFormat = "";
 			ssTypeTimeFormat = "";
 			ssIndentation = true;
+			ssAllStructures = false;
 		}
 
 		public BitArray[] GetDefaultOptimizedValues() {
@@ -1294,6 +1299,7 @@ namespace OutSystems.NssXmlRecords {
 			ssTypeDateFormat = r.ReadText(index++, "DefaultXmlConfig.TypeDateFormat", "");
 			ssTypeTimeFormat = r.ReadText(index++, "DefaultXmlConfig.TypeTimeFormat", "");
 			ssIndentation = r.ReadBoolean(index++, "DefaultXmlConfig.Indentation", false);
+			ssAllStructures = r.ReadBoolean(index++, "DefaultXmlConfig.AllStructures", false);
 		}
 		/// <summary>
 		/// Read from database
@@ -1325,6 +1331,7 @@ namespace OutSystems.NssXmlRecords {
 			if (a.ssTypeDateFormat != b.ssTypeDateFormat) return false;
 			if (a.ssTypeTimeFormat != b.ssTypeTimeFormat) return false;
 			if (a.ssIndentation != b.ssIndentation) return false;
+			if (a.ssAllStructures != b.ssAllStructures) return false;
 			return true;
 		}
 
@@ -1351,6 +1358,7 @@ namespace OutSystems.NssXmlRecords {
 				^ ssTypeDateFormat.GetHashCode()
 				^ ssTypeTimeFormat.GetHashCode()
 				^ ssIndentation.GetHashCode()
+				^ ssAllStructures.GetHashCode()
 				;
 			} catch {
 				return base.GetHashCode();
@@ -1379,6 +1387,7 @@ namespace OutSystems.NssXmlRecords {
 			ssTypeDateFormat = "";
 			ssTypeTimeFormat = "";
 			ssIndentation = true;
+			ssAllStructures = false;
 			Type objInfo = this.GetType();
 			FieldInfo fieldInfo = null;
 			fieldInfo = objInfo.GetField("ssExcludeIfNull", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
@@ -1458,6 +1467,13 @@ namespace OutSystems.NssXmlRecords {
 			if (fieldInfo.FieldType.IsSerializable) {
 				ssIndentation = (bool) info.GetValue(fieldInfo.Name, fieldInfo.FieldType);
 			}
+			fieldInfo = objInfo.GetField("ssAllStructures", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			if (fieldInfo == null) {
+				throw new Exception("The field named 'ssAllStructures' was not found.");
+			}
+			if (fieldInfo.FieldType.IsSerializable) {
+				ssAllStructures = (bool) info.GetValue(fieldInfo.Name, fieldInfo.FieldType);
+			}
 		}
 
 		public void RecursiveReset() {
@@ -1482,6 +1498,7 @@ namespace OutSystems.NssXmlRecords {
 			t.ssTypeDateFormat = this.ssTypeDateFormat;
 			t.ssTypeTimeFormat = this.ssTypeTimeFormat;
 			t.ssIndentation = this.ssIndentation;
+			t.ssAllStructures = this.ssAllStructures;
 			t.OptimizedAttributes = null;
 			return t;
 		}
@@ -1508,6 +1525,7 @@ namespace OutSystems.NssXmlRecords {
 				if (!VarValue.FieldIsOptimized(parent, fieldName + ".TypeDateFormat")) VarValue.AppendAttribute(recordElem, "TypeDateFormat", ssTypeDateFormat, detailLevel, TypeKind.Text); else VarValue.AppendOptimizedAttribute(recordElem, "TypeDateFormat");
 				if (!VarValue.FieldIsOptimized(parent, fieldName + ".TypeTimeFormat")) VarValue.AppendAttribute(recordElem, "TypeTimeFormat", ssTypeTimeFormat, detailLevel, TypeKind.Text); else VarValue.AppendOptimizedAttribute(recordElem, "TypeTimeFormat");
 				if (!VarValue.FieldIsOptimized(parent, fieldName + ".Indentation")) VarValue.AppendAttribute(recordElem, "Indentation", ssIndentation, detailLevel, TypeKind.Boolean); else VarValue.AppendOptimizedAttribute(recordElem, "Indentation");
+				if (!VarValue.FieldIsOptimized(parent, fieldName + ".AllStructures")) VarValue.AppendAttribute(recordElem, "AllStructures", ssAllStructures, detailLevel, TypeKind.Boolean); else VarValue.AppendOptimizedAttribute(recordElem, "AllStructures");
 			} else {
 				VarValue.AppendDeferredEvaluationElement(recordElem);
 			}
@@ -1540,6 +1558,8 @@ namespace OutSystems.NssXmlRecords {
 				if (!VarValue.FieldIsOptimized(parent, baseName + ".TypeTimeFormat")) variable.Value = ssTypeTimeFormat; else variable.Optimized = true;
 			} else if (head == "indentation") {
 				if (!VarValue.FieldIsOptimized(parent, baseName + ".Indentation")) variable.Value = ssIndentation; else variable.Optimized = true;
+			} else if (head == "allstructures") {
+				if (!VarValue.FieldIsOptimized(parent, baseName + ".AllStructures")) variable.Value = ssAllStructures; else variable.Optimized = true;
 			}
 			if (variable.Found && tail != null) variable.EvaluateFields(this, head, tail);
 		}
@@ -1575,6 +1595,8 @@ namespace OutSystems.NssXmlRecords {
 				return ssTypeTimeFormat;
 			} else if (key == IdIndentation) {
 				return ssIndentation;
+			} else if (key == IdAllStructures) {
+				return ssAllStructures;
 			} else {
 				throw new Exception("Invalid key");
 			}
@@ -1592,6 +1614,7 @@ namespace OutSystems.NssXmlRecords {
 			ssTypeDateFormat = (string) other.AttributeGet(IdTypeDateFormat);
 			ssTypeTimeFormat = (string) other.AttributeGet(IdTypeTimeFormat);
 			ssIndentation = (bool) other.AttributeGet(IdIndentation);
+			ssAllStructures = (bool) other.AttributeGet(IdAllStructures);
 		}
 		public bool IsDefault() {
 			STDefaultXmlConfigStructure defaultStruct = new STDefaultXmlConfigStructure(null);
@@ -1606,13 +1629,15 @@ namespace OutSystems.NssXmlRecords {
 			if (this.ssTypeDateFormat != defaultStruct.ssTypeDateFormat) return false;
 			if (this.ssTypeTimeFormat != defaultStruct.ssTypeTimeFormat) return false;
 			if (this.ssIndentation != defaultStruct.ssIndentation) return false;
+			if (this.ssAllStructures != defaultStruct.ssAllStructures) return false;
 			return true;
 		}
 	} // STDefaultXmlConfigStructure
 
 	/// <summary>
 	/// Structure <code>STXmlDeclarationStructure</code> that represents the Service Studio structure
-	///  <code>XmlDeclaration</code> <p> Description: Settings for the XML declaration written before the XML.</p>
+	///  <code>XmlDeclaration</code> <p> Description: Settings for the XML declaration written before th
+	/// e XML.</p>
 	/// </summary>
 	[Serializable()]
 	public partial struct STXmlDeclarationStructure: ISerializable, ITypedRecord<STXmlDeclarationStructure>, ISimpleRecord {
