@@ -10571,4 +10571,303 @@ namespace XmlRecordsTestTypes {
 
 	} // RLMeasuredRecordList
 
+	/// <summary>
+	/// Structure <code>RCInvoiceProductRecord</code>: an aggregate's record that joins two entities
+	/// (Invoice in the generated shape, Product)
+	/// </summary>
+	[Serializable()]
+	public partial struct RCInvoiceProductRecord: ISerializable, ITypedRecord<RCInvoiceProductRecord> {
+		internal static readonly GlobalObjectKey IdInvoice = GlobalObjectKey.Parse("ZeUn+SVFyflTkf74Qg0FUw*Inv0iceJoinKey01aBcQxy");
+		internal static readonly GlobalObjectKey IdProduct = GlobalObjectKey.Parse("ZeUn+SVFyflTkf74Qg0FUw*Pr0ductJoinKey02aBcQxy");
+
+		public static void EnsureInitialized() {}
+		[System.Xml.Serialization.XmlElement("Invoice")]
+		public ENInvoiceEntityRecord ssENInvoice;
+
+		[System.Xml.Serialization.XmlElement("Product")]
+		public ENProductEntity ssENProduct;
+
+
+		public BitArray OptimizedAttributes;
+
+		public RCInvoiceProductRecord(params string[] dummy) {
+			OptimizedAttributes = null;
+			ssENInvoice = new ENInvoiceEntityRecord(null);
+			ssENProduct = new ENProductEntity(null);
+		}
+
+		public BitArray[] GetDefaultOptimizedValues() {
+			BitArray[] all = new BitArray[2];
+			all[0] = new BitArray(3, false);
+			all[1] = null;
+			return all;
+		}
+
+		public BitArray[] AllOptimizedAttributes {
+			set {
+				if (value == null) {
+					ssENInvoice.OptimizedAttributes = GetDefaultOptimizedValues()[0];
+				} else {
+					ssENInvoice.OptimizedAttributes = value[0];
+					ssENProduct.OptimizedAttributes = value[1];
+				}
+			}
+			get {
+				BitArray[] all = new BitArray[2];
+				all[0] = ssENInvoice.OptimizedAttributes;
+				all[1] = null;
+				return all;
+			}
+		}
+
+		/// <summary>
+		/// Read a record from database
+		/// </summary>
+		/// <param name="r"> Data base reader</param>
+		/// <param name="index"> index</param>
+		public void Read(IDataReader r, ref int index) {
+			ssENInvoice.Read(r, ref index);
+			ssENProduct.Read(r, ref index);
+		}
+		/// <summary>
+		/// Read from database
+		/// </summary>
+		/// <param name="r"> Data reader</param>
+		public void ReadDB(IDataReader r) {
+			int index = 0;
+			Read(r, ref index);
+		}
+
+		/// <summary>
+		/// Read from record
+		/// </summary>
+		/// <param name="r"> Record</param>
+		public void ReadIM(RCInvoiceProductRecord r) {
+			this = r;
+		}
+
+
+		public static bool operator == (RCInvoiceProductRecord a, RCInvoiceProductRecord b) {
+			if (a.ssENInvoice != b.ssENInvoice) return false;
+			if (a.ssENProduct != b.ssENProduct) return false;
+			return true;
+		}
+
+		public static bool operator != (RCInvoiceProductRecord a, RCInvoiceProductRecord b) {
+			return !(a==b);
+		}
+
+		public override bool Equals(object o) {
+			if (o.GetType() != typeof(RCInvoiceProductRecord)) return false;
+			return (this == (RCInvoiceProductRecord) o);
+		}
+
+		public override int GetHashCode() {
+			try {
+				return base.GetHashCode()
+				^ ssENInvoice.GetHashCode()
+				^ ssENProduct.GetHashCode()
+				;
+			} catch {
+				return base.GetHashCode();
+			}
+		}
+
+		public void GetObjectData(SerializationInfo info, StreamingContext context) {
+			Type objInfo = this.GetType();
+			FieldInfo[] fields;
+			fields = objInfo.GetFields(BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			for (int i = 0; i < fields.Length; i++)
+			if (fields[i] .FieldType.IsSerializable)
+			info.AddValue(fields[i] .Name, fields[i] .GetValue(this));
+		}
+
+		public RCInvoiceProductRecord(SerializationInfo info, StreamingContext context) {
+			OptimizedAttributes = null;
+			ssENInvoice = new ENInvoiceEntityRecord(null);
+			ssENProduct = new ENProductEntity(null);
+			Type objInfo = this.GetType();
+			FieldInfo fieldInfo = null;
+			fieldInfo = objInfo.GetField("ssENInvoice", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			if (fieldInfo == null) {
+				throw new Exception("The field named 'ssENInvoice' was not found.");
+			}
+			if (fieldInfo.FieldType.IsSerializable) {
+				ssENInvoice = (ENInvoiceEntityRecord) info.GetValue(fieldInfo.Name, fieldInfo.FieldType);
+			}
+			fieldInfo = objInfo.GetField("ssENProduct", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Public);
+			if (fieldInfo == null) {
+				throw new Exception("The field named 'ssENProduct' was not found.");
+			}
+			if (fieldInfo.FieldType.IsSerializable) {
+				ssENProduct = (ENProductEntity) info.GetValue(fieldInfo.Name, fieldInfo.FieldType);
+			}
+		}
+
+		public void RecursiveReset() {
+			ssENInvoice.RecursiveReset();
+			ssENProduct.RecursiveReset();
+		}
+
+		public void InternalRecursiveSave() {
+			ssENInvoice.InternalRecursiveSave();
+			ssENProduct.InternalRecursiveSave();
+		}
+
+
+		public RCInvoiceProductRecord Duplicate() {
+			RCInvoiceProductRecord t;
+			t.ssENInvoice = (ENInvoiceEntityRecord) this.ssENInvoice.Duplicate();
+			t.ssENProduct = (ENProductEntity) this.ssENProduct.Duplicate();
+			t.OptimizedAttributes = null;
+			return t;
+		}
+
+		IRecord IRecord.Duplicate() {
+			return Duplicate();
+		}
+
+		public void ToXml(Object parent, System.Xml.XmlElement baseElem, String fieldName, int detailLevel) {
+			System.Xml.XmlElement recordElem = VarValue.AppendChild(baseElem, "Record");
+			if (fieldName != null) {
+				VarValue.AppendAttribute(recordElem, "debug.field", fieldName);
+			}
+			if (detailLevel > 0) {
+				ssENInvoice.ToXml(this, recordElem, "Invoice", detailLevel - 1);
+				ssENProduct.ToXml(this, recordElem, "Product", detailLevel - 1);
+			} else {
+				VarValue.AppendDeferredEvaluationElement(recordElem);
+			}
+		}
+
+		public void EvaluateFields(VarValue variable, Object parent, String baseName, String fields) {
+			String head = VarValue.GetHead(fields);
+			String tail = VarValue.GetTail(fields);
+			variable.Found = false;
+			if (head == "invoice") {
+				if (!VarValue.FieldIsOptimized(parent, baseName + ".Invoice")) variable.Value = ssENInvoice; else variable.Optimized = true;
+				variable.SetFieldName("invoice");
+			} else if (head == "product") {
+				if (!VarValue.FieldIsOptimized(parent, baseName + ".Product")) variable.Value = ssENProduct; else variable.Optimized = true;
+				variable.SetFieldName("product");
+			}
+			if (variable.Found && tail != null) variable.EvaluateFields(this, head, tail);
+		}
+
+		public bool ChangedAttributeGet(GlobalObjectKey key) {
+			throw new Exception("Method not Supported");
+		}
+
+		public bool OptimizedAttributeGet(GlobalObjectKey key) {
+			throw new Exception("Method not Supported");
+		}
+
+		public object AttributeGet(GlobalObjectKey key) {
+			if (key == IdInvoice) {
+				return ssENInvoice;
+			} else if (key == IdProduct) {
+				return ssENProduct;
+			} else {
+				throw new Exception("Invalid key");
+			}
+		}
+		public void FillFromOther(IRecord other) {
+			if (other == null) return;
+			ssENInvoice.FillFromOther((IRecord) other.AttributeGet(IdInvoice));
+			ssENProduct.FillFromOther((IRecord) other.AttributeGet(IdProduct));
+		}
+		public bool IsDefault() {
+			RCInvoiceProductRecord defaultStruct = new RCInvoiceProductRecord(null);
+			if (this.ssENInvoice != defaultStruct.ssENInvoice) return false;
+			if (this.ssENProduct != defaultStruct.ssENProduct) return false;
+			return true;
+		}
+	} // RCInvoiceProductRecord
+
+	/// <summary>
+	/// RecordList type <code>RLInvoiceProductRecordList</code> that represents a record list of
+	///  <code>InvoiceProduct</code>
+	/// </summary>
+	[Serializable()]
+	public partial class RLInvoiceProductRecordList: GenericRecordList<RCInvoiceProductRecord>, IEnumerable, IEnumerator, ISerializable {
+		public static void EnsureInitialized() {}
+
+		protected override RCInvoiceProductRecord GetElementDefaultValue() {
+			return new RCInvoiceProductRecord("");
+		}
+
+		public T[] ToArray<T>(Func<RCInvoiceProductRecord, T> converter) {
+			return ToArray(this, converter);
+		}
+
+		public static T[] ToArray<T>(RLInvoiceProductRecordList recordlist, Func<RCInvoiceProductRecord, T> converter) {
+			return InnerToArray(recordlist, converter);
+		}
+		public static implicit operator RLInvoiceProductRecordList(RCInvoiceProductRecord[] array) {
+			RLInvoiceProductRecordList result = new RLInvoiceProductRecordList();
+			result.InnerFromArray(array);
+			return result;
+		}
+
+		public static RLInvoiceProductRecordList ToList<T>(T[] array, Func <T, RCInvoiceProductRecord> converter) {
+			RLInvoiceProductRecordList result = new RLInvoiceProductRecordList();
+			result.InnerFromArray(array, converter);
+			return result;
+		}
+
+		public static RLInvoiceProductRecordList FromRestList<T>(RestList<T> restList, Func <T, RCInvoiceProductRecord> converter) {
+			RLInvoiceProductRecordList result = new RLInvoiceProductRecordList();
+			result.InnerFromRestList(restList, converter);
+			return result;
+		}
+		/// <summary>
+		/// Default Constructor
+		/// </summary>
+		public RLInvoiceProductRecordList(): base() {
+		}
+
+		/// <summary>
+		/// Constructor with transaction parameter
+		/// </summary>
+		/// <param name="trans"> IDbTransaction Parameter</param>
+		[Obsolete("Use the Default Constructor and set the Transaction afterwards.")]
+		public RLInvoiceProductRecordList(IDbTransaction trans): base(trans) {
+		}
+
+		/// <summary>
+		/// Constructor with transaction parameter and alternate read method
+		/// </summary>
+		/// <param name="trans"> IDbTransaction Parameter</param>
+		/// <param name="alternateReadDBMethod"> Alternate Read Method</param>
+		[Obsolete("Use the Default Constructor and set the Transaction afterwards.")]
+		public RLInvoiceProductRecordList(IDbTransaction trans, ReadDBMethodDelegate alternateReadDBMethod): this(trans) {
+			this.alternateReadDBMethod = alternateReadDBMethod;
+		}
+
+		/// <summary>
+		/// Constructor declaration for serialization
+		/// </summary>
+		/// <param name="info"> SerializationInfo</param>
+		/// <param name="context"> StreamingContext</param>
+		public RLInvoiceProductRecordList(SerializationInfo info, StreamingContext context): base(info, context) {
+		}
+
+		/// <summary>
+		/// Create as new list
+		/// </summary>
+		/// <returns>The new record list</returns>
+		public override BitArray[] GetDefaultOptimizedValues() {
+			BitArray[] def = new BitArray[2];
+			def[0] = new BitArray(3, false);
+			def[1] = null;
+			return def;
+		}
+
+		protected override OSList<RCInvoiceProductRecord> NewList() {
+			return new RLInvoiceProductRecordList();
+		}
+
+
+	} // RLInvoiceProductRecordList
+
 } // XmlRecordsTestTypes

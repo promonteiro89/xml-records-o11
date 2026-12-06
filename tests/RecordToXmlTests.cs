@@ -259,13 +259,14 @@ public static class RecordToXmlTests
         TestLog.Eq("an entity passed directly (ENProductEntity)",
             "<Product><Id>5</Id><Name>Pen</Name></Product>", Write(p.ssENProduct, TD.Compact()));
 
-        // KI-08: a record of an aggregate that joins two sources has two structures; only the first is written
+        // KI-08: a record of an aggregate that joins two sources has two structures; with DefaultConfig
+        // AllStructures False (the default) only the first is written, as in 2.1 (AllStructuresTests: True)
         RCOrderCustomerRecord oc = new RCOrderCustomerRecord(null);
         oc.ssSTOrder = TD.Order().ssSTOrder;
         oc.ssSTCustomer.ssName = "Zed";
         string x = Write(oc, TD.Compact());
         TestLog.Check("a record with two structures writes the first one (Order)", x.StartsWith("<Order Id=\"7\">", StringComparison.Ordinal), TestLog.Lit(x));
-        TestLog.Check("a record with two structures also writes the second one (Customer Zed)", x.Contains("Zed"), TestLog.Lit(x));
+        TestLog.Check("a record with two structures, AllStructures False (the default): the second one is not written", !x.Contains("Zed"), TestLog.Lit(x));
     }
 
     private static void InvalidInputs()

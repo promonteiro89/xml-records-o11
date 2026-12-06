@@ -80,7 +80,7 @@ XmlToRecordList's inputs default to IgnoreXmlDeclarationAndNS True, BypassRootRe
 | Namespace | Default namespace written on the record's element. A nested record in Sequence mode has no element of its own, so its EffectiveName and Namespace aren't used. |
 | AttributesConfig | List of `AttributeXmlConfig`: per attribute Name, AttributeName (element or XML attribute name), ExcludeIfNull, NullableValue, RecordMode and RecordListMode. The prefix of the AttributeName decides what is written: `Attr_id` is an XML attribute `id`, while `id` is an element. |
 
-`DefaultConfig` (`DefaultXmlConfig`) holds the defaults for every record: ExcludeIfNull, RecordMode / RecordListMode (`C` or `S`), AttributePrefix (default `Attr_`, attributes with this prefix are written as XML attributes), ContentPrefix (`Cont_`, written as the element's text), XmlDeclaration, Indentation, TypeDecimalCulture and the three date formats below.
+`DefaultConfig` (`DefaultXmlConfig`) holds the defaults for every record: ExcludeIfNull, RecordMode / RecordListMode (`C` or `S`), AttributePrefix (default `Attr_`, attributes with this prefix are written as XML attributes), ContentPrefix (`Cont_`, written as the element's text), XmlDeclaration, Indentation, TypeDecimalCulture (up to 20 characters, such as `en-US` or `zh-Hans-CN`), the three date formats below (up to 500 characters each), and AllStructures (False by default: see [Records with several structures](#records-with-several-structures)).
 
 RecordMode and RecordListMode take `C` (Child) or `S` (Sequence), in `AttributeXmlConfig` and in `DefaultXmlConfig`. Any other value is read as Child, without an error. This includes the word `Sequence`, a lowercase `s` and an empty value. A row in AttributesConfig sets both modes for its attribute: their defaults are RecordMode `S` and RecordListMode `C`, whatever DefaultConfig says.
 
@@ -501,6 +501,33 @@ EffectiveName  Invoice
 
 which writes the XML above, and reads it back with the same XmlConfig. An aggregate's output is already written and read as `<Invoice>`.
 
+### Records with several structures
+
+An aggregate that joins two sources gives records with two structures or entities, such as an `Order` and its `Customer`. With DefaultConfig AllStructures True (from 2.2), such a record is written as one element named after the record, holding one element per structure in the order of the aggregate's sources. Structure `Order`: `Attr_Id` (Integer), `Number` (Text); structure `Customer`: `Name` (Text). RecordListToXml with one record (Id 8, Number `N2`, Name `Zed`), AddRootNode True and DefaultConfig AllStructures True:
+
+```xml
+<RecordList>
+  <OrderCustomer>
+    <Order Id="8">
+      <Number>N2</Number>
+    </Order>
+    <Customer>
+      <Name>Zed</Name>
+    </Customer>
+  </OrderCustomer>
+</RecordList>
+```
+
+XmlToRecordList with the same DefaultConfig reads it back into the aggregate's record list.
+
+- The record's element is named after the record (`OrderCustomer` for Service Studio's `RCOrderCustomerRecord`). A RecordXmlConfig with RecordName `OrderCustomer` gives it an EffectiveName and a Namespace.
+- Each structure is written as it would be on its own: its own element name (an entity's too), its XML attributes, content, nested records and lists, and its own RecordXmlConfig. RecordName `Customer` applies to it, and so does `OrderCustomer/Customer`, which wins when both are there. Its nested records take keys such as `Order/OrderLine` or `OrderCustomer/Order/OrderLine`.
+- An empty structure follows the rule of an empty nested record: it is left out when its ExcludeIfNull is True. That is the ExcludeIfNull of an AttributeXmlConfig named after the structure (`Customer`) in the record's RecordXmlConfig (`OrderCustomer`), or without one DefaultConfig's. The record's own element is always written, as `<OrderCustomer />` when everything in it is left out.
+- When reading, each record element must be named after the record (or its EffectiveName); otherwise the error is "The current node (Order) does not match the record definition (OrderCustomer): with DefaultConfig AllStructures True, a record with several structures is read from an element named after the record". Each structure is read from the first child element named after it, whatever their order. A structure without its element keeps its default, and other child elements are ignored. Names are matched as IgnoreXmlDeclarationAndNS says, like every other name.
+- A record with one structure, and a structure or entity passed on its own, are written and read the same whatever AllStructures says. AllStructures applies to the record or list given to the action, not to records inside a structure (Service Studio doesn't generate structures that hold an aggregate's record).
+
+With AllStructures False, the default, a record with several structures writes and reads only its first structure, as before 2.2 (`<Order Id="8"><Number>N2</Number></Order>` for the record above). That keeps the XML existing integrations receive.
+
 ---
 
 ## Limits
@@ -520,7 +547,7 @@ which writes the XML above, and reads it back with the same XmlConfig. An aggreg
 
 So a Date Time of 2024-03-05 00:00:00 is written `2024-03-05`, a Date Time of 1900-01-01 09:30:00 is written `09:30:00`, and a Date attribute holding a time is written as a Date Time. A TypeDateTimeFormat you set is not used for these values either: with the formats in the recipe above, midnight is `05/03/2024`. Each one reads back as the same value, because every list is tried when reading. A receiver that expects one format for every Date Time gets two.
 
-**A record with several structures writes only the first** (KI-08). An aggregate's output that joins two entities, or a record with two structures, keeps the first one and silently drops the others, when writing and when reading. With a record of an `Order` and a `Customer`, RecordToXml writes only `<Order>`. Map the data into one structure first. This is planned for 2.2.
+**A record with several structures writes only the first unless AllStructures is True** (KI-08). An aggregate's output that joins two entities, or a record with two structures, keeps the first one and drops the others, when writing and when reading, with DefaultConfig AllStructures False, the default. Set AllStructures True to write and read every structure inside one element named after the record: see [Records with several structures](#records-with-several-structures).
 
 **A DOCTYPE's entities are refused.** A DOCTYPE is skipped and no external DTD is fetched, so an entity it declares isn't defined: `<!DOCTYPE Test [<!ENTITY x "boom">]><Test><Attribute1>&x;</Attribute1></Test>` fails with "Unable to load xml document", and the inner error is "Reference to undeclared entity 'x'". The five XML entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) and character references such as `&#65;` are read.
 

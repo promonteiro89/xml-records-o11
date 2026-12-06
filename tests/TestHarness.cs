@@ -183,6 +183,21 @@ public static class XR
         return c;
     }
 
+    /// <summary>The config with DefaultConfig AllStructures (2.2, FEAT-07) set. The field is set by reflection,
+    /// so the tests also build against the published DLL, which has no such setting and ignores it (its
+    /// checks then fail and are registered as known issues).</summary>
+    public static RCDefaultXmlConfigRecord AllStructures(RCDefaultXmlConfigRecord c, bool value)
+    {
+        object st = c.ssSTDefaultXmlConfig;
+        System.Reflection.FieldInfo f = st.GetType().GetField("ssAllStructures");
+        if (f != null)
+        {
+            f.SetValue(st, value);
+            c.ssSTDefaultXmlConfig = (STDefaultXmlConfigStructure)st;
+        }
+        return c;
+    }
+
     public static RLRecordXmlConfigRecordList NoConfig()
     {
         return new RLRecordXmlConfigRecordList();

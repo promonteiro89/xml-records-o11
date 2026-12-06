@@ -104,7 +104,7 @@ public static class XmlToRecordListTests
         TestLog.Check("Attr_ attribute from an XML attribute, Cont_ attribute from the trimmed text",
             notes[0].ssSTNote.ssAttr_Lang == "pt" && notes[0].ssSTNote.ssCont_Text == "Olá", notes[0].ssSTNote.ssAttr_Lang + "|" + notes[0].ssSTNote.ssCont_Text);
 
-        // KI-08: only the first structure of a record with two is read
+        // KI-08: with DefaultConfig AllStructures False (the default) only the first structure of a record with two is read
         RLOrderCustomerRecordList oc = new RLOrderCustomerRecordList();
         XR.FromXml("<Order Id=\"7\"><Number>N1</Number></Order>", oc, XR.Defaults());
         TestLog.Check("a record with two structures: the first one (Order) is read", oc.Length == 1 && oc[0].ssSTOrder.ssAttr_Id == 7 && oc[0].ssSTOrder.ssNumber == "N1");
