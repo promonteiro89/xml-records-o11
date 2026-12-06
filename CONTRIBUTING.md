@@ -20,7 +20,7 @@
        TARGET=source tests/run-tests.sh
 
 5. Add the release to [CHANGELOG.md](CHANGELOG.md). Describe what changed for an app that uses the action, not how the code changed, and list behaviour changes separately.
-6. Open a pull request against `main` and paste the two totals lines from step 4. There is no CI, because the platform assemblies can't be published with the repository.
+6. Open a pull request against `main` and paste the two totals lines from step 4. CI (`.github/workflows/tests.yml`) runs the three targets on mono and on the .NET Framework 4.8 with the platform assemblies decrypted from `tests/lib/platform-dlls.tar.gz.gpg`; pull requests from forks get no secrets, so there it is skipped. See [tests/README.md](tests/README.md#ci) for how it works and how to re-encrypt the assemblies when the platform version changes.
 
 ## Releasing
 

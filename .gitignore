@@ -27,5 +27,8 @@ forge-oaps/
 # macOS
 .DS_Store
 
-# OutSystems platform assemblies: not redistributed (tests use XmlRecords/Source/NET/Bin)
-tests/lib/OutSystems.*.dll
+# OutSystems platform assemblies: never committed in plain form (tests use XmlRecords/Source/NET/Bin, or
+# tests/lib where scripts/decrypt-platform-dlls.sh unpacks them). Only the encrypted
+# tests/lib/platform-dlls.tar.gz.gpg and the published extension in tests/lib/baseline/ are tracked.
+tests/lib/*.dll
+tests/lib/*.tar.gz

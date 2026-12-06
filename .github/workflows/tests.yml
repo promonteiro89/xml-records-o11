@@ -1,0 +1,143 @@
+# Runs the test suite (tests/README.md) on mono (Linux) and on the .NET Framework 4.8 (Windows), against the
+# three targets: baseline, source and xif. The OutSystems platform assemblies the tests build against are
+# not in the repository in plain form: tests/lib/platform-dlls.tar.gz.gpg holds them encrypted, and
+# scripts/decrypt-platform-dlls.sh unpacks them into tests/lib with the PLATFORM_DLLS_PASSPHRASE secret.
+# Pull requests from forks get no secrets, so there the test jobs are skipped (see the secret job's notice).
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  secret:
+    name: check the platform DLLs secret
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      available: ${{ steps.check.outputs.available }}
+    steps:
+      - id: check
+        env:
+          PLATFORM_DLLS_PASSPHRASE: ${{ secrets.PLATFORM_DLLS_PASSPHRASE }}
+        run: |
+          if [ -n "$PLATFORM_DLLS_PASSPHRASE" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Tests skipped::The PLATFORM_DLLS_PASSPHRASE secret is not available to this run (pull requests from forks and Dependabot get no secrets), so the OutSystems platform DLLs can't be decrypted and the test jobs are skipped. Run the tests locally (tests/README.md) and paste the totals into the pull request; a maintainer's run covers them after merge."
+          fi
+
+  linux:
+    name: mono (Linux)
+    needs: secret
+    if: needs.secret.outputs.available == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # mono-devel from download.mono-project.com installs the .NET Framework 4.8 reference assemblies here
+      NET48_API: /usr/lib/mono/4.8-api
+    steps:
+      - uses: actions/checkout@v4
+
+      # Ubuntu's own mono packages (6.8) have no Roslyn csc, and the image has no mono: use the
+      # mono-project repository (its Ubuntu packages are built for focal and used on every later release)
+      - name: Install mono
+        run: |
+          if ! grep -rqs download.mono-project.com /etc/apt/sources.list /etc/apt/sources.list.d/; then
+            sudo install -d -m 0755 /etc/apt/keyrings
+            curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x3FA7E0328081BFF6A14DA29AA6A19B38D3D831EF" \
+              | sudo gpg --batch --dearmor -o /etc/apt/keyrings/mono-official-archive-keyring.gpg
+            echo "deb [signed-by=/etc/apt/keyrings/mono-official-archive-keyring.gpg] https://download.mono-project.com/repo/ubuntu stable-focal main" \
+              | sudo tee /etc/apt/sources.list.d/mono-official-stable.list
+          fi
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends mono-complete
+
+      - name: Show toolchain
+        run: |
+          mono --version | head -n 1
+          command -v csc || { echo "::error::Roslyn csc not found on PATH"; exit 1; }
+          csc -version
+          python3 --version
+          gpg --version | head -n 1
+          for f in mscorlib.dll System.dll System.Core.dll System.Data.dll System.Xml.dll System.Xml.Linq.dll \
+                   System.Runtime.Serialization.dll Facades/netstandard.dll; do
+            [ -f "$NET48_API/$f" ] || { echo "::error::missing $NET48_API/$f"; exit 1; }
+          done
+          echo "reference assemblies: $NET48_API"
+
+      - name: Decrypt the platform DLLs
+        id: decrypt
+        env:
+          PLATFORM_DLLS_PASSPHRASE: ${{ secrets.PLATFORM_DLLS_PASSPHRASE }}
+        run: scripts/decrypt-platform-dlls.sh tests/lib
+
+      - name: Tests (TARGET=source)
+        run: TARGET=source tests/run-tests.sh
+
+      - name: Tests (TARGET=xif)
+        if: ${{ !cancelled() && steps.decrypt.outcome == 'success' }}
+        run: TARGET=xif tests/run-tests.sh
+
+      - name: Tests (TARGET=baseline)
+        if: ${{ !cancelled() && steps.decrypt.outcome == 'success' }}
+        run: TARGET=baseline tests/run-tests.sh
+
+      - name: check-xif.py
+        if: ${{ !cancelled() && steps.decrypt.outcome == 'success' }}
+        run: python3 scripts/check-xif.py XmlRecords.xif
+
+  windows:
+    name: .NET Framework 4.8 (Windows)
+    needs: secret
+    if: needs.secret.outputs.available == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+
+      # Git for Windows' bash ships gpg and tar
+      - name: Decrypt the platform DLLs
+        id: decrypt
+        shell: bash
+        env:
+          PLATFORM_DLLS_PASSPHRASE: ${{ secrets.PLATFORM_DLLS_PASSPHRASE }}
+        run: |
+          gpg --version | head -n 1
+          scripts/decrypt-platform-dlls.sh tests/lib
+
+      - name: Tests (TARGET=source)
+        shell: powershell
+        run: |
+          [System.Environment]::Version
+          (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\NET Framework Setup\NDP\v4\Full').Release
+          & tests\run-tests.ps1 -Target source
+          exit $LASTEXITCODE
+
+      - name: Tests (TARGET=xif)
+        if: ${{ !cancelled() && steps.decrypt.outcome == 'success' }}
+        shell: powershell
+        run: |
+          & tests\run-tests.ps1 -Target xif
+          exit $LASTEXITCODE
+
+      - name: Tests (TARGET=baseline)
+        if: ${{ !cancelled() && steps.decrypt.outcome == 'success' }}
+        shell: powershell
+        run: |
+          & tests\run-tests.ps1 -Target baseline
+          exit $LASTEXITCODE

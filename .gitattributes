@@ -7,4 +7,5 @@
 XmlRecords/Source/NET/** text eol=crlf
 *.xif binary
 *.dll binary
+*.gpg binary
 *.oap binary
