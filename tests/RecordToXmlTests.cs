@@ -108,8 +108,8 @@ public static class RecordToXmlTests
             "<Test>\r\n\t<Attribute1>Olá € 日本 😀</Attribute1>\r\n\t<Attribute2>line1&#13;\nline2\ttab</Attribute2>\r\n"
             + "\t<Attribute3></Attribute3>\r\n\t<Attribute4></Attribute4>\r\n</Test>\r\n",
             Write(u, XR.Raw()));
-        TestLog.Eq("a CRLF inside Text is written as &#13; and a new line with the platform defaults",
-            XR.Lines("<Test>", "  <Attribute1>Olá € 日本 😀</Attribute1>", "  <Attribute2>line1&#13;" + XR.NL + "line2\ttab</Attribute2>", "</Test>"),
+        TestLog.Eq("a CRLF inside Text is written as &#13; and an LF with the platform defaults (not NewLineChars)",
+            XR.Lines("<Test>", "  <Attribute1>Olá € 日本 😀</Attribute1>", "  <Attribute2>line1&#13;\nline2\ttab</Attribute2>", "</Test>"),
             Write(u, XR.Defaults()));
 
         // KI-09: a character XML 1.0 cannot hold (U+0001) is written raw: the output is not XML

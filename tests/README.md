@@ -50,8 +50,35 @@ read a value with a time zone compute the expected local time from the machine's
 `Environment.NewLine`; the checks build those with `XR.NL` / `XR.Lines`, so the same expectations hold on
 Windows (CRLF) and mono (LF).
 
-There is no CI: the platform assemblies can't be published with the repository. Run both targets
-before opening a pull request and paste the two totals lines into its description.
+## CI
+
+`.github/workflows/tests.yml` runs on every pull request, on every push to `main` and on demand
+(workflow_dispatch). It has two jobs, each step on its own so the failing one shows:
+
+- **mono (Linux)**, `ubuntu-latest`: installs `mono-complete` from the mono-project repository (Ubuntu's own
+  mono has no Roslyn `csc`), sets `NET48_API=/usr/lib/mono/4.8-api`, then runs `TARGET=source`, `TARGET=xif`
+  and `TARGET=baseline` `tests/run-tests.sh` and `python3 scripts/check-xif.py XmlRecords.xif`.
+- **.NET Framework 4.8 (Windows)**, `windows-latest`: `tests\run-tests.ps1 -Target source`, `-Target xif` and
+  `-Target baseline` with Visual Studio's Roslyn `csc`, on the runtime OutSystems 11 uses.
+
+The platform assemblies are OutSystems' binaries and this repository is public, so they are committed only
+encrypted: `tests/lib/platform-dlls.tar.gz.gpg` (GnuPG, AES256, passphrase). Each job decrypts it into
+`tests/lib` with `scripts/decrypt-platform-dlls.sh` and the passphrase in the Actions secret
+**`PLATFORM_DLLS_PASSPHRASE`**; the run scripts use `tests/lib` when the DLLs are there, and
+`.gitignore` keeps them (`tests/lib/*.dll`) out of commits. Pull requests from forks (and Dependabot) get
+no secrets: there the test jobs are skipped with a notice, not failed, so run the tests locally and paste
+the totals lines into the pull request.
+
+When the platform assemblies change (a new OutSystems 11 version, a new Integration Studio), re-encrypt
+them from the folder Integration Studio filled:
+
+    read -rs PLATFORM_DLLS_PASSPHRASE && export PLATFORM_DLLS_PASSPHRASE
+    scripts/encrypt-platform-dlls.sh                 # OS_PLATFORM_BIN defaults to XmlRecords/Source/NET/Bin
+    git add tests/lib/platform-dlls.tar.gz.gpg
+
+It prints the SHA-256 of each DLL it packed. Use the passphrase the secret holds; with a new passphrase,
+update the secret too (`gh secret set PLATFORM_DLLS_PASSPHRASE`), or every run fails to decrypt. To use the
+encrypted DLLs locally: `PLATFORM_DLLS_PASSPHRASE=... scripts/decrypt-platform-dlls.sh` (into `tests/lib`).
 
 ## Suites
 

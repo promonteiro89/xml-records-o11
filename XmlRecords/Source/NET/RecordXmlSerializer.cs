@@ -481,7 +481,8 @@ namespace OutSystems.NssXmlRecords
     /// text in the earlier versions: XmlWriterSettings' IndentChars and NewLineChars, no indentation
     /// inside an element once text is in it, &lt;a /&gt; for an element whose content was left out, only
     /// &amp; &lt; &gt; escaped in text. Plain (False): tabs and CRLF, the five special characters escaped.
-    /// Both write tab, CR and LF in an XML attribute, and CR in text, as character references.
+    /// Both write tab, CR and LF in an XML attribute, and CR in text, as character references, and an LF in
+    /// text as an LF (the earlier versions wrote NewLineChars, CR LF on Windows, which read back with a CR).
     /// </summary>
     sealed class XmlOutput
     {
@@ -782,7 +783,9 @@ namespace OutSystems.NssXmlRecords
                     case '\'': if (_formatted) _sb.Append(c); else _sb.Append("&apos;"); break;
                     // a parser reads a CR, or a CR LF, as LF: the reference keeps it
                     case '\r': _sb.Append("&#13;"); break;
-                    case '\n': if (_formatted) _sb.Append(_newLine); else _sb.Append(c); break;
+                    // an LF in a value stays an LF: Environment.NewLine (CR LF on Windows) would add a CR
+                    // to the value, which the reader keeps
+                    case '\n': _sb.Append(c); break;
                     default: _sb.Append(c); break;
                 }
             }

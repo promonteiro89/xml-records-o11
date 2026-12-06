@@ -4,6 +4,10 @@ Releases of this repository, newest first. The `.xif` of each release is attache
 
 The Forge's 1.6.16 and 1.6.17 packages are earlier uploads with the same DLL, from before this repository. Release 2.0.0 here is newer than both, and the first one from this repository.
 
+## 2.2.0 (unreleased)
+
+- On Windows, with ExcludeIfNull True (the default), `RecordToXml` and `RecordListToXml` wrote an LF in a text value as CR LF, so the value read back by `XmlToRecordList` had a CR it didn't have. 2.1.0's fix for line breaks (KI-41) worked only where the server's line break is LF. An LF in a value is now written as an LF on every server. Found by the first run of the tests on the .NET Framework (KI-41).
+
 ## 2.1.0 (2026-12-01)
 
 Correct by default. Reading XML is safe with input from outside and no longer invents or drops values, writing follows each attribute's settings, Binary Data and lists of basic types are supported, errors keep values out of the logs, and both directions are about five times faster.
