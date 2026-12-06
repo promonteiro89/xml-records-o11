@@ -308,7 +308,7 @@ public static class KnownIssues
         new[] { "KI-40", Fixed, "XmlToRecordListTests", "round trip, an XML attribute declared after a list whose items have a Namespace, platform defaults" },
 
         new[] { "KI-41", Fixed, "RecordToXmlTests", "non-ASCII text, tab and LF are written as is, CR as &#13; (ExcludeIfNull False)" },
-        new[] { "KI-41", Fixed, "RecordToXmlTests", "a CRLF inside Text is written as &#13; and a new line with the platform defaults" },
+        new[] { "KI-41", Fixed, "RecordToXmlTests", "a CRLF inside Text is written as &#13; and an LF with the platform defaults (not NewLineChars)" },
         new[] { "KI-41", Fixed, "RecordToXmlTests", "tab, CR and LF in an XML attribute are character references (ExcludeIfNull False)" },
         new[] { "KI-41", Fixed, "RecordToXmlTests", "tab, CR and LF in an XML attribute are character references (platform defaults)" },
         new[] { "KI-41", Fixed, "RecordToXmlTests", "a lone CR in text is a character reference (ExcludeIfNull False)" },
