@@ -41,7 +41,9 @@ jobs:
     name: mono (Linux)
     needs: secret
     if: needs.secret.outputs.available == 'true'
-    runs-on: ubuntu-latest
+    # pinned: mono-project's packages (built for focal) install on 24.04 but not on 26.04, which
+    # ubuntu-latest became; mono has no packages for later releases
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
       # mono-devel from download.mono-project.com installs the .NET Framework 4.8 reference assemblies here
@@ -50,7 +52,7 @@ jobs:
       - uses: actions/checkout@v4
 
       # Ubuntu's own mono packages (6.8) have no Roslyn csc, and the image has no mono: use the
-      # mono-project repository (its Ubuntu packages are built for focal and used on every later release)
+      # mono-project repository (its Ubuntu packages are built for focal)
       - name: Install mono
         run: |
           if ! grep -rqs download.mono-project.com /etc/apt/sources.list /etc/apt/sources.list.d/; then
