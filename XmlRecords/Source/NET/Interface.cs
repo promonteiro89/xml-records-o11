@@ -18,7 +18,7 @@ namespace OutSystems.NssXmlRecords {
 		/// <param name="ssDefaultConfig">Defaults for every record, such as the prefixes and the number and date formats.</param>
 		/// <param name="ssBypassRootRecordListNode">When True and the root element is &lt;RecordList&gt;, its child elements are read as the records. Default True.</param>
 		/// <param name="ssBypassComments">When True, XML comments are removed before reading. Comments before, after and between the records are skipped either way. Default False.</param>
-		/// <param name="ssShowXmlInLogs">When True, an error includes the XML that can&apos;t be parsed, or the value that can&apos;t be converted, cut after 100 characters. Set it to False when the XML has sensitive data: errors then name only the element and its type. Default True.</param>
+		/// <param name="ssShowXmlInLogs">When True, an error includes the XML that can&apos;t be parsed, or the value that can&apos;t be converted, cut after 100 characters. Leave it False when the XML has sensitive data: errors then name only the element and its type. Default False.</param>
 		void MssXmlToRecordList(string ssXml, object ssRecordList, RLRecordXmlConfigRecordList ssXmlConfig, bool ssIgnoreXmlDeclarationAndNS, string ssAttributePrefix, RCDefaultXmlConfigRecord ssDefaultConfig, bool ssBypassRootRecordListNode, bool ssBypassComments, bool ssShowXmlInLogs);
 
 		/// <summary>

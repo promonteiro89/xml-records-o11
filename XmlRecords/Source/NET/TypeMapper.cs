@@ -456,8 +456,9 @@ namespace OutSystems.NssXmlRecords
                     if (recName.EndsWith("Entity", StringComparison.Ordinal)) {
                         recName = recName.RightCut("Entity".Length);
                     } else if (recName.EndsWith("EntityRecord", StringComparison.Ordinal) && recName.Length > "EntityRecord".Length) {
-                        // Service Studio's EN<Name>EntityRecord keeps the name <Name>EntityRecord, which is written
-                        // (until 3.0, BRK-01); the entity's name is also read and taken as RecordName
+                        // Service Studio's EN<Name>EntityRecord keeps the name <Name>EntityRecord, under which its
+                        // config is looked up; it is written with the entity's name (KI-60, 2.3.0), and both names
+                        // are read and taken as RecordName (KI-80)
                         EntityName = recName.RightCut("EntityRecord".Length);
                     }
                 }
