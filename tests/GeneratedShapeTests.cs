@@ -19,6 +19,7 @@ public static class GeneratedShapeTests
         EntityInAggregateRecord();
         EntityVariableAndList();
         EntityInStructure();
+        EntityNameWritten();
         TextList();
         OtherBasicLists();
         EmptyBasicList();
@@ -53,8 +54,8 @@ public static class GeneratedShapeTests
             l.Length == 1 ? l[0].ssENInvoice.ssId + "|" + l[0].ssENInvoice.ssRef + "|" + TestLog.Show(l[0].ssENInvoice.ssIssuedOn) : "records: " + l.Length);
     }
 
-    // BUG-26: the bare EN<Name>EntityRecord of an entity-typed variable or list is named after the type with
-    // only "Entity" removed, so it writes <InvoiceEntityRecord> (KI-60, open: writing changes in 3.0) and
+    // BUG-26: the bare EN<Name>EntityRecord of an entity-typed variable or list was named after the type with
+    // only "Entity" removed, so it wrote <InvoiceEntityRecord> (KI-60, fixed in 2.3.0: it writes <Invoice>) and
     // couldn't read <Invoice> or take the config of RecordName Invoice (KI-80, fixed in 2.1: both names apply).
     private static void EntityVariableAndList()
     {
@@ -78,7 +79,7 @@ public static class GeneratedShapeTests
         TestLog.Check("an XmlConfig RecordName with the entity's name (Invoice) applies to an entity-typed list",
             configured.Contains("<Reference>INV-1</Reference>"), TestLog.Lit(configured));
 
-        // what works today and has to keep working: the type's own name, as written and as RecordName
+        // what earlier versions wrote has to keep working: the type's own name, read and as RecordName
         RLInvoiceList back = new RLInvoiceList();
         XR.FromXml("<InvoiceEntityRecord><Id>10</Id><Ref>INV-1</Ref></InvoiceEntityRecord>", back, XR.Defaults());
         TestLog.Check("<InvoiceEntityRecord> is read into an entity-typed list",
@@ -178,10 +179,9 @@ public static class GeneratedShapeTests
             failure == null && bare.Length == 1 && bare[0].ssSTLedger.ssInvoices.Length == 2 && bare[0].ssSTLedger.ssInvoices[1].ssId == 3,
             failure != null ? TestLog.Describe(failure) : bare.Length == 1 ? "items " + bare[0].ssSTLedger.ssInvoices.Length : "records: " + bare.Length);
 
-        // what works today: the names as written now
         RLLedgerRecordList back = new RLLedgerRecordList();
         failure = XR.Throws(delegate { XR.FromXml(XR.ToXml(ledger, XR.Raw()), back, childRead); });
-        TestLog.Check("round trip of a structure with entity-typed attributes (<InvoiceEntityRecord>), RecordMode Child",
+        TestLog.Check("round trip of a structure with entity-typed attributes, RecordMode Child",
             failure == null && back.Length == 1 && back[0].ssSTLedger.ssMain.ssRef == "INV-1"
             && back[0].ssSTLedger.ssInvoices.Length == 1 && back[0].ssSTLedger.ssInvoices[0].ssRef == "INV-2",
             failure != null ? TestLog.Describe(failure) : "records: " + back.Length);
@@ -195,6 +195,139 @@ public static class GeneratedShapeTests
             && failure == null && configuredRead.Length == 1 && configuredRead[0].ssSTLedger.ssMain.ssRef == "INV-1"
             && configuredRead[0].ssSTLedger.ssInvoices.Length == 1 && configuredRead[0].ssSTLedger.ssInvoices[0].ssRef == "INV-2",
             TestLog.Lit(configured) + (failure != null ? " " + TestLog.Describe(failure) : ""));
+    }
+
+    private static string Show(RLInvoiceList l)
+    {
+        string s = l.Length + ":";
+        for (int i = 0; i < l.Length; i++)
+            s += "{" + l[i].ssId + "|" + l[i].ssRef + "|" + l[i].ssIssuedOn.ToString("yyyy-MM-dd") + "}";
+        return s;
+    }
+
+    private static string Show(RLLedgerRecordList l)
+    {
+        string s = l.Length + ":";
+        for (int i = 0; i < l.Length; i++)
+        {
+            RLInvoiceList items = new RLInvoiceList();
+            for (int j = 0; j < l[i].ssSTLedger.ssInvoices.Length; j++)
+                items.Append(l[i].ssSTLedger.ssInvoices[j]);
+            s += "{" + l[i].ssSTLedger.ssLabel + "|" + l[i].ssSTLedger.ssMain.ssId + "|" + l[i].ssSTLedger.ssMain.ssRef + "|" + Show(items) + "}";
+        }
+        return s;
+    }
+
+    // Reads with XmlToRecordList's own input defaults (IgnoreXmlDeclarationAndNS True, BypassComments False,
+    // ShowXmlInLogs False), BypassRootRecordListNode as given; the result, or the exception, as text.
+    private static string ReadInvoices(string xml, RLRecordXmlConfigRecordList config, RCDefaultXmlConfigRecord defaults, bool bypassRoot)
+    {
+        try
+        {
+            RLInvoiceList l = new RLInvoiceList();
+            XR.Ext.MssXmlToRecordList(xml, l, config, true, "", defaults, bypassRoot, false, false);
+            return Show(l);
+        }
+        catch (Exception ex) { return TestLog.Describe(ex); }
+    }
+
+    private static string ReadLedgers(string xml, RLRecordXmlConfigRecordList config, RCDefaultXmlConfigRecord defaults)
+    {
+        try
+        {
+            RLLedgerRecordList l = new RLLedgerRecordList();
+            XR.Ext.MssXmlToRecordList(xml, l, config, true, "", defaults, true, false, false);
+            return Show(l);
+        }
+        catch (Exception ex) { return TestLog.Describe(ex); }
+    }
+
+    private static string WriteList(object list, RLRecordXmlConfigRecordList config, RCDefaultXmlConfigRecord defaults, bool addRootNode)
+    {
+        try { return XR.ListToXml(list, config, defaults, addRootNode); }
+        catch (Exception ex) { return TestLog.Describe(ex); }
+    }
+
+    // KI-60 (BUG-26, fixed in 2.3.0): an entity-typed variable or list (EN<Name>EntityRecord) is written with
+    // its entity's name, <Invoice>, at the top, as a nested record, as a list item and with DefaultConfig
+    // AllStructures, and reads back. An EffectiveName still wins, so RecordName Invoice (or
+    // InvoiceEntityRecord) with EffectiveName InvoiceEntityRecord keeps the name earlier versions wrote.
+    private static void EntityNameWritten()
+    {
+        RLInvoiceList list = new RLInvoiceList();
+        ENInvoiceEntityRecord first = Invoice(10, "INV-1");
+        first.ssIssuedOn = XR.D(2024, 1, 15);
+        list.Append(first);
+        list.Append(Invoice(11, "INV-2"));
+        const string items = "2:{10|INV-1|2024-01-15}{11|INV-2|1900-01-01}";
+
+        TestLog.Eq("an entity-typed list, AddRootNode True: a <RecordList> of <Invoice> elements",
+            "<RecordList><Invoice><Id>10</Id><Ref>INV-1</Ref><IssuedOn>2024-01-15</IssuedOn></Invoice>"
+            + "<Invoice><Id>11</Id><Ref>INV-2</Ref><IssuedOn></IssuedOn></Invoice></RecordList>",
+            WriteList(list, XR.NoConfig(), TD.Compact(), true));
+
+        RLInvoiceList one = new RLInvoiceList();
+        one.Append(first);
+        string single = WriteList(one, XR.NoConfig(), XR.Defaults(), false);
+        TestLog.Eq("an entity-typed list of one record, AddRootNode False, platform defaults: <Invoice>",
+            XR.Lines("<Invoice>", "  <Id>10</Id>", "  <Ref>INV-1</Ref>", "  <IssuedOn>2024-01-15</IssuedOn>", "</Invoice>"), single);
+
+        // round trips with the platform defaults and the XmlToRecordList inputs' defaults
+        TestLog.Eq("round trip of an entity-typed list, AddRootNode True, BypassRootRecordListNode True",
+            items, ReadInvoices(WriteList(list, XR.NoConfig(), XR.Defaults(), true), XR.NoConfig(), XR.Defaults(), true));
+        TestLog.Eq("round trip of an entity-typed list of one record, AddRootNode False, BypassRootRecordListNode False",
+            "1:{10|INV-1|2024-01-15}", ReadInvoices(single, XR.NoConfig(), XR.Defaults(), false));
+        TestLog.Eq("round trip of an entity-typed list, AddRootNode True, ExcludeIfNull False",
+            items, ReadInvoices(WriteList(list, XR.NoConfig(), XR.Raw(), true), XR.NoConfig(), XR.Raw(), true));
+
+        // the name earlier versions wrote, kept with an EffectiveName, under either RecordName
+        foreach (string recordName in new string[] { "Invoice", "InvoiceEntityRecord" })
+        {
+            RLRecordXmlConfigRecordList keep = XR.Config(XR.Record(recordName, "InvoiceEntityRecord", null));
+            TestLog.Eq("RecordName " + recordName + " with EffectiveName InvoiceEntityRecord keeps <InvoiceEntityRecord> for an entity-typed variable",
+                "<InvoiceEntityRecord><Id>10</Id><Ref>INV-1</Ref><IssuedOn>2024-01-15</IssuedOn></InvoiceEntityRecord>",
+                XR.ToXml(first, keep, TD.Compact()));
+            TestLog.Eq("RecordName " + recordName + " with EffectiveName InvoiceEntityRecord: round trip of an entity-typed list",
+                items, ReadInvoices(WriteList(list, keep, XR.Defaults(), true), keep, XR.Defaults(), true));
+        }
+
+        // DefaultConfig AllStructures True: an entity record has one structure, so it is written the same
+        RCDefaultXmlConfigRecord all = XR.AllStructures(TD.Compact(), true);
+        TestLog.Eq("AllStructures True: an entity-typed list is written with <Invoice> elements",
+            "<RecordList><Invoice><Id>10</Id><Ref>INV-1</Ref><IssuedOn>2024-01-15</IssuedOn></Invoice>"
+            + "<Invoice><Id>11</Id><Ref>INV-2</Ref><IssuedOn></IssuedOn></Invoice></RecordList>",
+            WriteList(list, XR.NoConfig(), all, true));
+        TestLog.Eq("AllStructures True: round trip of an entity-typed list",
+            items, ReadInvoices(WriteList(list, XR.NoConfig(), all, true), XR.NoConfig(), all, true));
+
+        // a structure's entity-typed record (RecordMode Sequence: the attribute's element is the record)
+        // and list items (RecordListMode Child)
+        RCLedgerRecord ledger = new RCLedgerRecord(null);
+        ledger.ssSTLedger.ssLabel = "L";
+        ledger.ssSTLedger.ssMain = Invoice(1, "INV-1");
+        ledger.ssSTLedger.ssInvoices.Append(Invoice(2, "INV-2"));
+        ledger.ssSTLedger.ssInvoices.Append(Invoice(3, "INV-3"));
+        RLLedgerRecordList ledgers = new RLLedgerRecordList();
+        ledgers.Append(ledger);
+        const string ledgerItems = "1:{L|1|INV-1|2:{2|INV-2|1900-01-01}{3|INV-3|1900-01-01}}";
+        TestLog.Eq("a structure's entity-typed list items are written as <Invoice> (RecordMode Sequence)",
+            "<Ledger><Label>L</Label><Main><Id>1</Id><Ref>INV-1</Ref><IssuedOn></IssuedOn></Main>"
+            + "<Invoices><Invoice><Id>2</Id><Ref>INV-2</Ref><IssuedOn></IssuedOn></Invoice>"
+            + "<Invoice><Id>3</Id><Ref>INV-3</Ref><IssuedOn></IssuedOn></Invoice></Invoices></Ledger>",
+            XR.ToXml(ledger, TD.Compact()));
+        TestLog.Eq("round trip of a structure with entity-typed attributes, platform defaults, AddRootNode True",
+            ledgerItems, ReadLedgers(WriteList(ledgers, XR.NoConfig(), XR.Defaults(), true), XR.NoConfig(), XR.Defaults()));
+
+        RLRecordXmlConfigRecordList keepNested = XR.Config(XR.Record("Ledger/Invoice", "InvoiceEntityRecord", null));
+        RCDefaultXmlConfigRecord child = TD.Compact();
+        child.ssSTDefaultXmlConfig.ssRecordMode = "C";
+        TestLog.Eq("RecordName Ledger/Invoice with EffectiveName InvoiceEntityRecord keeps <InvoiceEntityRecord> in a structure (RecordMode Child)",
+            "<Ledger><Label>L</Label><Main><InvoiceEntityRecord><Id>1</Id><Ref>INV-1</Ref><IssuedOn></IssuedOn></InvoiceEntityRecord></Main>"
+            + "<Invoices><InvoiceEntityRecord><Id>2</Id><Ref>INV-2</Ref><IssuedOn></IssuedOn></InvoiceEntityRecord>"
+            + "<InvoiceEntityRecord><Id>3</Id><Ref>INV-3</Ref><IssuedOn></IssuedOn></InvoiceEntityRecord></Invoices></Ledger>",
+            XR.ToXml(ledger, keepNested, child));
+        TestLog.Eq("RecordName Ledger/Invoice with EffectiveName InvoiceEntityRecord: round trip of a structure (RecordMode Child)",
+            ledgerItems, ReadLedgers(WriteList(ledgers, keepNested, child, true), keepNested, child));
     }
 
     // KI-61 (BUG-24): a Text List attribute is written as the .NET type name of the list, also when it is

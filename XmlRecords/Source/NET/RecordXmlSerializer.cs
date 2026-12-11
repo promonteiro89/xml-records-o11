@@ -103,6 +103,9 @@ namespace OutSystems.NssXmlRecords
         private sealed class OpenRecord
         {
             public string Name;            // the structure's or entity's name
+            // the name of its element without an EffectiveName: Name, or the entity's name (Invoice) of an
+            // entity-typed record (EN<Name>EntityRecord, named InvoiceEntityRecord) (KI-60)
+            public string ElementName;
             public string Hierarchy;       // "/Parent/Name": the parent part of its nested records' config keys
             public ISimpleRecord Structure;
             public XmlSerializerAttributeConfig Config;
@@ -119,13 +122,20 @@ namespace OutSystems.NssXmlRecords
             string recName;
             ISimpleRecord structValue;
             _mapper.GetSimpleRecordInfo(rec, out recName, out structValue);
-            return Open(recName, structValue, parentHierarchy);
+            OpenRecord r = Open(recName, structValue, parentHierarchy);
+            // an entity-typed variable or list is written with its entity's name; its config is still
+            // looked up under both names (KI-80)
+            string entityName = RecordMaps.Record(rec.GetType()).EntityName;
+            if (entityName != null)
+                r.ElementName = entityName;
+            return r;
         }
 
         private OpenRecord Open(string recName, ISimpleRecord structValue, string parentHierarchy)
         {
             OpenRecord r = new OpenRecord();
             r.Name = recName;
+            r.ElementName = recName;
             r.Structure = structValue;
             r.Hierarchy = parentHierarchy + "/" + recName;
             r.Config = _config.GetConfig(r.Hierarchy);
@@ -145,7 +155,7 @@ namespace OutSystems.NssXmlRecords
 
         private bool WriteRecordElement(OpenRecord r, bool leaveOutIfEmpty)
         {
-            string name = string.IsNullOrEmpty(r.Config.EffectiveName) ? r.Name : r.Config.EffectiveName;
+            string name = string.IsNullOrEmpty(r.Config.EffectiveName) ? r.ElementName : r.Config.EffectiveName;
             CheckName(name, "the element of record '" + r.Name + "' (its EffectiveName in XmlConfig, or the structure's name)");
 
             List<KeyValuePair<string, string>> attributes = new List<KeyValuePair<string, string>>();
