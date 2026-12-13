@@ -213,10 +213,10 @@ public static class Bench
     private static readonly CssXmlRecords Ext = new CssXmlRecords();
 
     // XmlToRecordList inputs as an app leaves them: IgnoreXmlDeclarationAndNS True, AttributePrefix "",
-    // BypassRootRecordListNode True, BypassComments False, ShowXmlInLogs True
+    // BypassRootRecordListNode True, BypassComments False, ShowXmlInLogs False (its default from 2.3.0)
     private static void Read(string xml, object list, RLRecordXmlConfigRecordList config, RCDefaultXmlConfigRecord defaults, bool ignoreNs)
     {
-        Ext.MssXmlToRecordList(xml, list, config, ignoreNs, "", defaults, true, false, true);
+        Ext.MssXmlToRecordList(xml, list, config, ignoreNs, "", defaults, true, false, false);
     }
 
     private static string ListToXml(object list, RLRecordXmlConfigRecordList config, RCDefaultXmlConfigRecord defaults, bool root)

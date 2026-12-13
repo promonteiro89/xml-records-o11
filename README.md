@@ -65,7 +65,7 @@ The serializer walks the record by reflection. It reads the `ss`-prefixed fields
 
 `Record` and `RecordList` are typed `Object` in the extension. Pass the record or list variable itself with `ToObject()`, and it is read or filled by reflection.
 
-XmlToRecordList's inputs default to IgnoreXmlDeclarationAndNS True, BypassRootRecordListNode True, BypassComments False and ShowXmlInLogs True. AddRootNode defaults to False.
+XmlToRecordList's inputs default to IgnoreXmlDeclarationAndNS True, BypassRootRecordListNode True, BypassComments False and ShowXmlInLogs False (True before 2.3.0). AddRootNode defaults to False.
 
 ---
 
@@ -480,7 +480,7 @@ XmlToRecordList reads it back. Line breaks and spaces inside the base64 are allo
 
 ### Entity-typed lists
 
-A list whose type is an entity, such as an `Invoice List` (not an aggregate's output), reads `<Invoice>`, the entity's name. With entity `Invoice`: `Id`, `Ref`, `IssuedOn` (Date), XmlToRecordList with an Invoice List and no XmlConfig reads:
+A list whose type is an entity, such as an `Invoice List` (not an aggregate's output), is written and read as `<Invoice>`, the entity's name. With entity `Invoice`: `Id`, `Ref`, `IssuedOn` (Date), RecordListToXml with an Invoice List, no XmlConfig and AddRootNode True writes, and XmlToRecordList reads:
 
 ```xml
 <RecordList>
@@ -492,14 +492,16 @@ A list whose type is an entity, such as an `Invoice List` (not an aggregate's ou
 </RecordList>
 ```
 
-Writing still uses the generated name: RecordListToXml with that list and AddRootNode True writes `<InvoiceEntityRecord>` instead of `<Invoice>`. That changes in 3.0 (KI-60). Until then, set the name:
+The same goes for a structure attribute of the entity's type (`Invoice`, or `Invoice List`) and its items, and for such a list with DefaultConfig AllStructures True. An aggregate's output was already written and read as `<Invoice>`.
+
+Before 2.3.0, writing used the generated name, `<InvoiceEntityRecord>` (KI-60). XmlToRecordList reads both names, so XML written by an earlier version still reads back. To keep writing the earlier name, for a system that expects it, set it as the EffectiveName:
 
 ```
 RecordName     Invoice
-EffectiveName  Invoice
+EffectiveName  InvoiceEntityRecord
 ```
 
-which writes the XML above, and reads it back with the same XmlConfig. An aggregate's output is already written and read as `<Invoice>`.
+RecordName `InvoiceEntityRecord` works too, and so does a hierarchical key such as `Ledger/Invoice` for a structure's attribute. With an EffectiveName, XmlToRecordList reads only that name, so read with the same XmlConfig.
 
 ### Records with several structures
 
@@ -551,7 +553,7 @@ So a Date Time of 2024-03-05 00:00:00 is written `2024-03-05`, a Date Time of 19
 
 **A DOCTYPE's entities are refused.** A DOCTYPE is skipped and no external DTD is fetched, so an entity it declares isn't defined: `<!DOCTYPE Test [<!ENTITY x "boom">]><Test><Attribute1>&x;</Attribute1></Test>` fails with "Unable to load xml document", and the inner error is "Reference to undeclared entity 'x'". The five XML entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) and character references such as `&#65;` are read.
 
-**What errors show.** ShowXmlInLogs is True by default, so errors carry data from the XML. Set it False when the XML holds personal or secret data:
+**What errors show.** ShowXmlInLogs is False by default (from 2.3.0; it was True before), so errors name the element and its type but carry no data from the XML. Set it True on the call to see the XML or the value, for example while you develop, and leave it False when the XML holds personal or secret data:
 
 | Error | ShowXmlInLogs True | ShowXmlInLogs False |
 |---|---|---|

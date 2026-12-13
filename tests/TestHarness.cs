@@ -255,8 +255,9 @@ public static class XR
         return xml;
     }
 
-    /// <summary>XmlToRecordList with the inputs' defaults: IgnoreXmlDeclarationAndNS False, AttributePrefix
-    /// "", BypassRootRecordListNode True, BypassComments False, ShowXmlInLogs False.</summary>
+    /// <summary>XmlToRecordList with IgnoreXmlDeclarationAndNS False (the input's default is True), AttributePrefix
+    /// "", BypassRootRecordListNode True, BypassComments False and ShowXmlInLogs False, the inputs' defaults
+    /// (ShowXmlInLogs is False by default from 2.3.0; it was True before).</summary>
     public static void FromXml(string xml, object list, RLRecordXmlConfigRecordList config, RCDefaultXmlConfigRecord defaults, bool showXmlInLogs = false)
     {
         Ext.MssXmlToRecordList(xml, list, config, false, "", defaults, true, false, showXmlInLogs);

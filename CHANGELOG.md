@@ -4,6 +4,18 @@ Releases of this repository, newest first. The `.xif` of each release is attache
 
 The Forge's 1.6.16 and 1.6.17 packages are earlier uploads with the same DLL, from before this repository. Release 2.0.0 here is newer than both, and the first one from this repository.
 
+## 2.3.0 (unreleased)
+
+Entity names and quieter errors. An entity-typed variable or list is now written with its entity's name, as it is read, and `XmlToRecordList` no longer puts data from the XML in its errors unless asked to.
+
+- An entity-typed variable or list, such as an `Invoice List` (Service Studio's `ENInvoiceEntityRecord`), was written as `<InvoiceEntityRecord>` by `RecordToXml` and `RecordListToXml`, although `XmlToRecordList` has read `<Invoice>`, the entity's name, since 2.1.0. It is now written as `<Invoice>`: as the record given to the action, as a nested record, as a list item, and with DefaultConfig AllStructures True. The same goes for a structure attribute of the entity's type and its items. A RecordXmlConfig with RecordName `Invoice` or `InvoiceEntityRecord` still applies to it, and its EffectiveName still wins. An aggregate's record, already written as `<Invoice>`, is unchanged (KI-60).
+- XmlToRecordList's ShowXmlInLogs input is now False by default (it was True), so an error names the element and its type, for example `Element: Number; Type: Integer - set the ShowXmlInLogs input to True for more details`, and never holds the XML or a value from it.
+
+Behaviour changes: check these before upgrading.
+
+- `RecordToXml` and `RecordListToXml` write `<Invoice>` where they wrote `<InvoiceEntityRecord>` for an entity-typed variable, list or structure attribute without an EffectiveName. A system that receives this XML sees the new name. `XmlToRecordList` reads both names, so XML written by an earlier version still reads back. To keep the earlier name, add a RecordXmlConfig with RecordName `Invoice` (or `InvoiceEntityRecord`, or a key such as `Ledger/Invoice` for a structure's attribute) and EffectiveName `InvoiceEntityRecord`, and read with the same XmlConfig.
+- A call to `XmlToRecordList` that leaves ShowXmlInLogs at its default now gets errors without the XML that can't be parsed (`Unable to load xml document - set the ShowXmlInLogs input to True for more details`, with no inner exception) and without the value that can't be converted. Code or monitoring that reads the XML or the value from the message needs ShowXmlInLogs set to True on the call. A call that sets ShowXmlInLogs explicitly is unchanged.
+
 ## 2.2.0 (2026-12-06)
 
 Records with several structures, and line breaks on Windows. An aggregate's record that joins two entities can now be written and read whole, with the new DefaultConfig setting AllStructures, a line break in a value now reads back unchanged on Windows servers, and the culture and date format settings are longer. The test suite now runs on every change, on mono and on the .NET Framework 4.8.
@@ -76,7 +88,7 @@ Behaviour changes: check these before upgrading.
 - A record or list attribute whose name or AttributeName starts with the AttributePrefix or the ContentPrefix is never read. It was not read before either, except that it could throw `NullReferenceException`, for example when the record element had an XML attribute with that name.
 - An entity-typed variable or list reads `<Invoice>` as well as `<InvoiceEntityRecord>`, unless an EffectiveName is set, and a RecordXmlConfig with RecordName `Invoice` (or `Parent/Invoice`) now applies to it, when writing too. When entries with both names fit, `InvoiceEntityRecord` wins. Its "does not match" error now ends with `, or its entity's name Invoice`.
 
-Known limitation: an entity-typed variable or list is still written as `<InvoiceEntityRecord>`, not `<Invoice>`. Writing the entity's name changes the XML that other systems receive, so it waits for 3.0 (KI-60). Workaround: a RecordXmlConfig with RecordName `Invoice` and EffectiveName `Invoice`, which `XmlToRecordList` reads back with the same XmlConfig.
+Known limitation: an entity-typed variable or list is still written as `<InvoiceEntityRecord>`, not `<Invoice>`. Writing the entity's name changes the XML that other systems receive, so it was left for a later version (KI-60; 2.3.0 writes `<Invoice>`). Workaround: a RecordXmlConfig with RecordName `Invoice` and EffectiveName `Invoice`, which `XmlToRecordList` reads back with the same XmlConfig.
 - With ExcludeIfNull True, `RecordToXml` and `RecordListToXml` now keep the empty elements of attributes, records and lists whose own ExcludeIfNull is False, and write an empty record as `<Name />` instead of empty text. A list of such records with AddRootNode True was empty text and is now a `<RecordList>` with one element per record (KI-03).
 - Indentation False now also applies with ExcludeIfNull True, and to the `<RecordList>` lines: such XML is on one line. Without a root node and with ExcludeIfNull True, records are no longer separated by a line break when Indentation is False (KI-04).
 - Tab, CR and LF in XML attributes, and CR in text, are written as character references (`&#9;`, `&#13;`, `&#10;`). Code that compares the XML text, rather than reading it with a parser, sees them (KI-41).

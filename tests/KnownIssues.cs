@@ -208,9 +208,13 @@ public static class KnownIssues
         new[] { "KI-30", Fixed, "XmlToRecordListTests", "IgnoreXmlDeclarationAndNS True: 2,000 records, each with its own xmlns, are read in under a second" },
         new[] { "KI-29", Fixed, "DateTimeTests", "an unreadable date longer than 100 characters is cut after 100 in the error" },
 
-        new[] { "KI-60", Open, "GeneratedShapeTests", "an entity-typed variable (ENInvoiceEntityRecord) is written named after the entity" },
-        new[] { "KI-60", Open, "GeneratedShapeTests", "an entity-typed list (Invoice List) is written with <Invoice> elements" },
-        new[] { "KI-60", Open, "GeneratedShapeTests", "a structure's entity-typed record and list attributes are written named after the entity (RecordMode Child)" },
+        new[] { "KI-60", Fixed, "GeneratedShapeTests", "an entity-typed variable (ENInvoiceEntityRecord) is written named after the entity" },
+        new[] { "KI-60", Fixed, "GeneratedShapeTests", "an entity-typed list (Invoice List) is written with <Invoice> elements" },
+        new[] { "KI-60", Fixed, "GeneratedShapeTests", "a structure's entity-typed record and list attributes are written named after the entity (RecordMode Child)" },
+        new[] { "KI-60", Fixed, "GeneratedShapeTests", "an entity-typed list, AddRootNode True: a <RecordList> of <Invoice> elements" },
+        new[] { "KI-60", Fixed, "GeneratedShapeTests", "an entity-typed list of one record, AddRootNode False, platform defaults: <Invoice>" },
+        new[] { "KI-60", Fixed, "GeneratedShapeTests", "AllStructures True: an entity-typed list is written with <Invoice> elements" },
+        new[] { "KI-60", Fixed, "GeneratedShapeTests", "a structure's entity-typed list items are written as <Invoice> (RecordMode Sequence)" },
 
         new[] { "KI-80", Fixed, "GeneratedShapeTests", "<Invoice> is read into an entity-typed list (Invoice List)" },
         new[] { "KI-80", Fixed, "GeneratedShapeTests", "an XmlConfig RecordName with the entity's name (Invoice) applies to an entity-typed list" },

@@ -92,7 +92,7 @@ encrypted DLLs locally: `PLATFORM_DLLS_PASSPHRASE=... scripts/decrypt-platform-d
 | ReaderLookupTests | where XmlToRecordList reads each attribute from (the table below): nested records and lists from their own element, list items, unwrapping by RecordMode, content (Cont_), records that hold only text, blank values |
 | DateTimeTests | Date, Time and Date Time written and read: defaults, null date, before 1900, milliseconds, `Z` and offsets, whitespace, TypeDateTimeFormat / TypeDateFormat / TypeTimeFormat, the README's rules (DateTime, Date, Time lists tried in that order; at most 7 fraction digits; a value cut after 100 characters in an error), error messages |
 | CultureTests | the same date and number checks with the thread culture pt-PT, fi-FI and th-TH |
-| GeneratedShapeTests | record types in the shapes Service Studio generates: an entity with private `_ss` fields in an aggregate's record, an entity-typed variable and list (read and configured by the entity's name too), structure attributes of the entity's type, lists of a basic type (Text, Integer, Decimal) written and read in both RecordListModes, empty, escaped and renamed |
+| GeneratedShapeTests | record types in the shapes Service Studio generates: an entity with private `_ss` fields in an aggregate's record, an entity-typed variable and list (written as the entity's name, read and configured by either name, the earlier name kept with EffectiveName), structure attributes of the entity's type, lists of a basic type (Text, Integer, Decimal) written and read in both RecordListModes, empty, escaped and renamed |
 | Hotfix201Tests | the 2.0.1 fixes: quoted `\|` in date formats, deep XML, attribute-only records, cultures and nulls, lists left iterating, XML attributes named like a nested record |
 | Backlog21Tests | confirmed defects of the 2.1 backlog that no other suite checks: nested lookups, content, blank values, NullableValue (all registered Open) |
 | ValuesAndConfigTests | the RecordXmlConfig lookup (longest-suffix keys, names with spaces or `/`, duplicate entries), Decimal group separators per TypeDecimalCulture, Binary Data as base64 |
@@ -128,9 +128,9 @@ by local name); the config of a record is looked up under the same key the write
 | Record or list whose name starts with the AttributePrefix or the ContentPrefix | not read |
 
 A record or list item is named after its EffectiveName, or without one after its structure or entity. The
-record of an entity-typed variable or list (`ENInvoiceEntityRecord`) has two names: `InvoiceEntityRecord`,
-which `RecordToXml` writes until 3.0, and the entity's `Invoice`. Both are read, and a RecordName with either
-applies (the first when both fit equally).
+record of an entity-typed variable or list (`ENInvoiceEntityRecord`) has two names: the entity's `Invoice`,
+which `RecordToXml` writes from 2.3.0 (KI-60), and `InvoiceEntityRecord`, which earlier versions wrote. Both are
+read, and a RecordName with either applies (`InvoiceEntityRecord` when both fit equally).
 
 A value is blank when it is empty or, for any type but Text, only white space; a blank value keeps the
 attribute's default. Nothing is read from the parent of a record's element.
