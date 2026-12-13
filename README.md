@@ -553,7 +553,7 @@ So a Date Time of 2024-03-05 00:00:00 is written `2024-03-05`, a Date Time of 19
 
 **A DOCTYPE's entities are refused.** A DOCTYPE is skipped and no external DTD is fetched, so an entity it declares isn't defined: `<!DOCTYPE Test [<!ENTITY x "boom">]><Test><Attribute1>&x;</Attribute1></Test>` fails with "Unable to load xml document", and the inner error is "Reference to undeclared entity 'x'". The five XML entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) and character references such as `&#65;` are read.
 
-**What errors show.** ShowXmlInLogs is False by default (from 2.3.0; it was True before), so errors name the element and its type but carry no data from the XML. Set it True on the call to see the XML or the value, for example while you develop, and leave it False when the XML holds personal or secret data:
+**What errors show.** ShowXmlInLogs is False by default (from 2.3.0; it was True before), so errors name the element and its type but carry no data from the XML. Set it True on the call to see the XML or the value, for example while you develop, and leave it False when the XML holds personal or secret data. The default is compiled into the module that calls the action, so a module upgraded from an earlier version can keep True for a call that wasn't changed since; set ShowXmlInLogs explicitly where it matters:
 
 | Error | ShowXmlInLogs True | ShowXmlInLogs False |
 |---|---|---|
