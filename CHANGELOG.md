@@ -4,7 +4,7 @@ Releases of this repository, newest first. The `.xif` of each release is attache
 
 The Forge's 1.6.16 and 1.6.17 packages are earlier uploads with the same DLL, from before this repository. Release 2.0.0 here is newer than both, and the first one from this repository.
 
-## 2.3.0 (unreleased)
+## 2.3.0 (2026-12-13)
 
 Entity names and quieter errors. An entity-typed variable or list is now written with its entity's name, as it is read, and `XmlToRecordList` no longer puts data from the XML in its errors unless asked to.
 
